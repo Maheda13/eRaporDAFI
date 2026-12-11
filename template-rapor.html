@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Template Cetak Dokumen HTML — eRapor DAFI</title>
+  <link rel="icon" type="image/png" href="assets/logo-dafi.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --red: #E5232B;
+      --red-dark: #BF1219;
+      --ink: #111827;
+      --muted: #4B5563;
+      --line: #1F2937;
+      --line-soft: #CBD5E1;
+      --tint: #F8FAFC;
+      --tint-red: #FEF2F2;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #E5E7EB;
+      color: var(--ink);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* ================= TOOLBAR LAYAR (HILANG SAAT PRINT) ================= */
+    .screen-bar {
+      position: sticky; top: 0; z-index: 50;
+      background: #1A1A1A; color: #FFFFFF;
+      border-bottom: 3px solid var(--red);
+      padding: 12px 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    }
+    .bar-brand { display: flex; align-items: center; gap: 10px; }
+    .bar-brand img { width: 32px; height: 32px; border-radius: 7px; background: #fff; padding: 2px; object-fit: contain; }
+    .bar-title { font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 14px; line-height: 1.2; }
+    .bar-title span { color: #F87171; }
+    .bar-sub { font-size: 11px; color: #9CA3AF; }
+
+    .bar-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab-btn {
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #E5E7EB;
+      padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .tab-btn:hover { background: rgba(255,255,255,0.14); color: #fff; }
+    .tab-btn.active { background: var(--red); border-color: var(--red); color: #fff; }
+
+    .bar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .toggle-sig {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #E5E7EB; cursor: pointer;
+      background: rgba(255,255,255,0.06); padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15);
+    }
+    .btn-print {
+      border: 0; border-radius: 8px; padding: 8px 16px; cursor: pointer;
+      background: #10B981; color: #FFFFFF; font-weight: 700; font-size: 13px;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .btn-print:hover { background: #059669; }
+
+    /* ================= KANVAS HALAMAN A4 ================= */
+    .preview-wrap {
+      max-width: 224mm;
+      margin: 22px auto 40px;
+      padding: 0 10px;
+    }
+    .doc-panel { display: none; }
+    .doc-panel.active { display: block; }
+
+    .print-sheet {
+      background: #FFFFFF;
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto 20px;
+      padding: 14mm 15mm 15mm;
+      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.14);
+      border-radius: 4px;
+      position: relative;
+    }
+    .print-sheet.landscape-hint { width: 210mm; }
+
+    /* ================= KOP RESMI SEKOLAH ================= */
+    .kop {
+      display: flex; align-items: center; gap: 14px;
+      padding-bottom: 9px;
+      border-bottom: 3px double var(--ink);
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .kop::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: -5px;
+      height: 1.5px; background: var(--red);
+    }
+    .kop-logo { width: 58px; height: 58px; object-fit: contain; flex-shrink: 0; }
+    .kop-text { flex: 1; text-align: center; padding-right: 58px; }
+    .kop-yayasan { font-size: 9pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--red-dark); }
+    .kop-sekolah { font-family: 'Poppins', sans-serif; font-size: 13.5pt; font-weight: 800; letter-spacing: .02em; margin: 1px 0; color: var(--ink); }
+    .kop-alamat { font-size: 8.2pt; color: var(--muted); }
+
+    .doc-heading {
+      text-align: center;
+      margin: 10px 0 12px;
+    }
+    .doc-heading h1 {
+      margin: 0; font-family: 'Poppins', sans-serif; font-size: 11.5pt; font-weight: 800;
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .doc-heading p { margin: 2px 0 0; font-size: 9pt; color: var(--muted); font-weight: 600; }
+
+    /* ================= METADATA IDENTITAS SISWA ================= */
+    .meta-grid {
+      display: grid; grid-template-columns: 1.15fr 1fr; gap: 4px 18px;
+      margin-bottom: 12px; font-size: 9.2pt;
+    }
+    .meta-table { width: 100%; border-collapse: collapse; }
+    .meta-table td { padding: 1.5px 2px; vertical-align: top; }
+    .meta-table td.lbl { width: 38%; color: var(--muted); }
+    .meta-table td.sep { width: 10px; text-align: center; }
+    .meta-table td.val { font-weight: 600; color: var(--ink); }
+
+    /* ================= JUDUL SEKSI & TABEL RESMI ================= */
+    .sec-title {
+      font-family: 'Poppins', sans-serif; font-size: 9.5pt; font-weight: 700;
+      margin: 12px 0 5px; padding-left: 8px;
+      border-left: 3.5px solid var(--red);
+      color: var(--ink);
+    }
+
+    table.r-table {
+      width: 100%; border-collapse: collapse;
+      font-size: 8.8pt; margin-bottom: 8px;
+    }
+    table.r-table thead { display: table-header-group; }
+    table.r-table th, table.r-table td {
+      border: 1px solid var(--line);
+      padding: 5px 7px; vertical-align: top;
+    }
+    table.r-table th {
+      background: #F3F4F6;
+      font-weight: 700; text-align: center; color: var(--ink);
+      vertical-align: middle;
+    }
+    table.r-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .tc { text-align: center; }
+    .tb { font-weight: 700; }
+    .mono-num { font-variant-numeric: tabular-nums; font-weight: 700; }
+    .desc-good { margin-bottom: 3px; }
+    .desc-note { color: #374151; }
+
+    /* Pill Predikat Dimensi Profil Lulusan */
+    .dim-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 10px; margin-top: 4px;
+    }
+    .dim-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      border: 1px solid var(--line-soft); background: var(--tint);
+      padding: 3px 6px; border-radius: 3px; font-size: 8.1pt;
+    }
+    .dim-badge {
+      font-weight: 700; font-size: 7.6pt; padding: 1px 5px; border-radius: 3px;
+      background: #E5E7EB; color: #111827; white-space: nowrap;
+    }
+    .dim-badge.sb { background: #D1FAE5; color: #065F46; }
+    .dim-badge.bsh { background: #DBEAFE; color: #1E40AF; }
+    .dim-badge.mb { background: #FEF3C7; color: #92400E; }
+
+    /* Box Catatan, Refleksi & Keputusan */
+    .split-boxes {
+      display: grid; grid-template-columns: 0.9fr 1.3fr; gap: 10px;
+      margin-top: 6px;
+    }
+    .box-card {
+      border: 1px solid var(--line);
+      padding: 7px 9px; font-size: 8.8pt;
+      background: #FFFFFF;
+    }
+    .box-card h4 { margin: 0 0 4px; font-size: 8.6pt; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+    .keputusan-box {
+      border: 1.5px solid var(--line);
+      background: var(--tint);
+      padding: 7px 10px; margin-top: 8px;
+      font-size: 9pt;
+    }
+    .keputusan-box strong { color: var(--red-dark); }
+
+    /* ================= TANDA TANGAN ================= */
+    .ttd-wrap {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+      margin-top: 16px; font-size: 8.9pt; text-align: center;
+      break-inside: avoid; page-break-inside: avoid;
+    }
+    .ttd-wrap.two-col { grid-template-columns: repeat(2, 1fr); }
+    .ttd-space { height: 52px; }
+    .ttd-line {
+      display: inline-block; min-width: 145px;
+      border-bottom: 1px solid var(--ink); font-weight: 700; padding-bottom: 1px;
+    }
+    .ttd-nip { font-size: 8pt; color: var(--muted); margin-top: 2px; }
+    .sig-hidden .sig-name { color: transparent !important; text-shadow: none !important; }
+    .sig-hidden .sig-placeholder { display: inline !important; }
+    .sig-placeholder { display: none; font-weight: 400; color: var(--muted); }
+
+    .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+    .footer-note {
+      margin-top: 10px; font-size: 7.5pt; color: var(--muted);
+      border-top: 1px dashed var(--line-soft); padding-top: 4px;
+      display: flex; justify-content: space-between;
+    }
+
+    /* ================= LAYOUT SAMPEL RAPOR RESMI ================= */
+    .sampel-doc { width: 100%; border-collapse: collapse; color: #000000; font-family: Calibri, 'Inter', 'Segoe UI', Arial, sans-serif; }
+    .sampel-repeat-head td { border: 0 !important; padding: 0 0 6px !important; }
+    .sampel-title {
+      text-align: center; font-family: Calibri, 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11.5pt; font-weight: 700;
+      letter-spacing: .02em; text-transform: uppercase; margin: 0 0 14px; color: #000000;
+    }
+    .sampel-meta {
+      display: grid; grid-template-columns: 1.25fr 0.85fr; gap: 0 28px;
+      font-size: 9pt; line-height: 1.38; padding-bottom: 2px;
+    }
+    .sampel-meta table { width: 100%; border-collapse: collapse; }
+    .sampel-meta td { padding: 1.5px 2px !important; border: 0 !important; vertical-align: top; color: #000000; }
+    .sampel-meta td.lbl { width: 32%; font-weight: 400; }
+    .sampel-meta .sampel-meta-right td.lbl { width: 38%; }
+    .sampel-meta td.sep { width: 12px; text-align: center; }
+    .sampel-meta td.val { font-weight: 400; }
+    .sampel-meta td.val-bold { font-weight: 700; text-transform: uppercase; }
+    table.sampel-table {
+      width: 100%; border-collapse: collapse; font-size: 8.8pt; margin-bottom: 12px;
+      border: 1.5px solid #000000;
+    }
+    table.sampel-table thead { display: table-header-group; }
+    table.sampel-table th, table.sampel-table td {
+      border: 1px solid #000000; padding: 5px 8px; vertical-align: middle; color: #000000;
+    }
+    table.sampel-table th {
+      background: #F2EFE9; font-weight: 700; text-align: center; font-size: 8.8pt; line-height: 1.25;
+    }
+    table.sampel-table td.r-cap { text-align: left; vertical-align: middle; line-height: 1.38; }
+    table.sampel-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .sampel-box {
+      border: 1.5px solid #000000; margin-bottom: 12px; background: #FFFFFF; color: #000000;
+      break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column;
+    }
+    .sampel-box-head {
+      background: #F2EFE9; border-bottom: 1px solid #000000;
+      text-align: center; font-weight: 700; font-size: 8.8pt; padding: 4px 8px;
+    }
+    .sampel-box-body { padding: 7px 10px; font-size: 8.6pt; line-height: 1.4; min-height: 38px; }
+    .sampel-box-body--center { display: flex; flex-direction: column; justify-content: center; flex: 1; }
+    .sampel-split {
+      display: grid; grid-template-columns: 0.72fr 1.28fr; gap: 22px;
+      margin-bottom: 12px; align-items: stretch; break-inside: avoid; page-break-inside: avoid;
+    }
+    .sampel-kenaikan {
+      border: 1.5px solid #000000; padding: 5px 10px; text-align: center;
+      font-weight: 700; font-size: 9pt; margin-bottom: 12px; color: #000000;
+      break-inside: avoid; page-break-inside: avoid;
+    }
+    .sampel-sign-wrap { break-inside: avoid; page-break-inside: avoid; }
+    .sampel-ttd {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
+      margin-top: 14px; font-size: 8.8pt; text-align: left; color: #000000;
+    }
+    .sampel-ttd.two-col { grid-template-columns: repeat(2, 1fr); }
+    .sampel-ttd-col { display: flex; flex-direction: column; justify-content: space-between; min-height: 86px; padding-left: 8px; }
+
+    @page {
+      size: A4 portrait;
+      margin: 10mm 12mm 12mm;
+    }
+
+    @media print {
+      body { background: #FFFFFF; margin: 0; }
+      .screen-bar { display: none !important; }
+      .preview-wrap { max-width: none; margin: 0; padding: 0; }
+      .print-sheet {
+        width: 100%; min-height: auto; margin: 0; padding: 0;
+        box-shadow: none; border-radius: 0;
+        break-after: page; page-break-after: always;
+      }
+      .print-sheet:last-child { break-after: auto; page-break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BAR NAVIGASI LAYAR (OTOMATIS HILANG SAAT DICETAK / SIMPAN PDF) -->
+  <div class="screen-bar">
+    <div class="bar-brand">
+      <img src="assets/logo-dafi.png" alt="Logo DAFI" onerror="this.style.display='none'">
+      <div>
+        <div class="bar-title">Template Cetak HTML — <span>eRapor DAFI</span></div>
+        <div class="bar-sub">Purwarupa cetak langsung tanpa Google Docs (Standar Kurikulum Merdeka &amp; Deep Learning)</div>
+      </div>
+    </div>
+
+    <div class="bar-tabs" role="tablist" aria-label="Pilih Template Dokumen">
+      <button type="button" class="tab-btn active" data-doc="doc-sas" role="tab" aria-selected="true">1. Rapor Akhir (SAS)</button>
+      <button type="button" class="tab-btn" data-doc="doc-sts" role="tab" aria-selected="false">2. Rapor Tengah (STS)</button>
+      <button type="button" class="tab-btn" data-doc="doc-induk" role="tab" aria-selected="false">3. Buku Induk Siswa</button>
+      <button type="button" class="tab-btn" data-doc="doc-tnr" role="tab" aria-selected="false">4. Transkrip Nilai (TNR)</button>
+    </div>
+
+    <div class="bar-actions">
+      <label class="toggle-sig">
+        <input type="checkbox" id="toggle-ttd" checked>
+        <span>Tampilkan Nama &amp; NIP Penandatangan</span>
+      </label>
+      <button type="button" class="btn-print" onclick="window.print()">
+        <span>Cetak / Simpan PDF</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="preview-wrap" id="preview-root">
+
+    <!-- =================================================================== -->
+    <!-- TEMPLATE 1: RAPOR AKHIR SEMESTER (SAS + TP + KOKURIKULER 8 DIMENSI) -->
+    <!-- =================================================================== -->
+    <section id="doc-sas" class="doc-panel active" aria-label="Rapor Akhir Semester">
+      <article class="print-sheet">
+        <div class="sampel-title">LAPORAN HASIL BELAJAR</div>
+        <table class="sampel-doc">
+          <thead class="sampel-repeat-head">
+            <tr>
+              <td>
+                <div class="sampel-meta">
+                  <table>
+                    <tr><td class="lbl">Nama Murid</td><td class="sep">:</td><td class="val val-bold">AFIQAH MAHESWARI</td></tr>
+                    <tr><td class="lbl">NISN</td><td class="sep">:</td><td class="val">0122354211</td></tr>
+                    <tr><td class="lbl">Sekolah</td><td class="sep">:</td><td class="val">SMPIT Darul Fikri Sidoarjo</td></tr>
+                    <tr><td class="lbl">Alamat</td><td class="sep">:</td><td class="val">Sarirogo, RT.14, RW.03, Sidoarjo</td></tr>
+                  </table>
+                  <table class="sampel-meta-right">
+                    <tr><td class="lbl">Kelas</td><td class="sep">:</td><td class="val">VII-B</td></tr>
+                    <tr><td class="lbl">Fase</td><td class="sep">:</td><td class="val">D</td></tr>
+                    <tr><td class="lbl">Semester</td><td class="sep">:</td><td class="val">2 (dua)</td></tr>
+                    <tr><td class="lbl">Tahun Ajaran</td><td class="sep">:</td><td class="val">2025/2026</td></tr>
+                  </table>
+                </div>
+              </td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="border:0;padding:0">
+                <table class="sampel-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 32px;">No</th>
+                      <th style="width: 170px;">Mata Pelajaran</th>
+                      <th style="width: 60px;">Nilai<br>Akhir</th>
+                      <th>Capaian Kompetensi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="tc">1</td>
+                      <td>Pendidikan Agama Islam dan Budi Pekerti</td>
+                      <td class="tc">87</td>
+                      <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam memahami pengertian ghibah, menghindari dan membiasakan perilaku terpuji dengan menjauhi ghibah dalam kehidupan sehari-hari.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">2</td>
+                      <td>Pendidikan Pancasila</td>
+                      <td class="tc">87</td>
+                      <td class="r-cap">Menunjukkan penguasaan yang baik dalam menjelaskan kearifan lokal dan perubahan budaya di lingkungannya serta mendeskripsikan nilai penting kerjasama dan gotong royong.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">3</td>
+                      <td>Bahasa Indonesia</td>
+                      <td class="tc">80</td>
+                      <td class="r-cap">Menunjukkan penguasaan yang memadai dalam menentukan dan menganalisis unsur teks berita yang terdapat dalam koran cetak maupun elektronik.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">4</td>
+                      <td>Matematika</td>
+                      <td class="tc">90</td>
+                      <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam menyelesaikan permasalahan terkait mengumpulkan, mengelompokkan, menyajikan, dan menganalisis data.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">5</td>
+                      <td>Ilmu Pengetahuan Alam</td>
+                      <td class="tc">88</td>
+                      <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam membandingkan jarak, perpindahan, kecepatan, percepatan dan mengaplikasikan Hukum Newton dalam kehidupan sehari-hari.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">6</td>
+                      <td>Baca Tulis Al-Qur'an</td>
+                      <td class="tc">89</td>
+                      <td class="r-cap">Mampu dengan baik melafalkan ayat-ayat Al-Qur'an sesuai dengan kaidah makhrijul huruf dan tajwid hukum Ghunnah, mempunyai hafalan 1 Juz dan 4 halaman dan sudah tertashih 1 Juz</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div class="sampel-box">
+                  <div class="sampel-box-head">Kokurikuler</div>
+                  <div class="sampel-box-body">
+                    <strong>Aksi Ekologi &amp; Kewirausahaan Hijau (Gaya Hidup Berkelanjutan):</strong> Peserta didik aktif merancang pengolahan limbah organik sekolah menjadi kompos siap guna, mempresentasikan analisis biaya, serta berkolaborasi efektif dalam tim [Keimanan &amp; Ketakwaan: SB, Penalaran Kritis: SB, Kolaborasi: BSH, Komunikasi: SB].
+                  </div>
+                </div>
+
+                <table class="sampel-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 32px;">No</th>
+                      <th colspan="2" style="width: 230px;">Ekstrakurikuler</th>
+                      <th>Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="tc">1</td>
+                      <td style="width:146px">Pramuka</td>
+                      <td class="tc" style="width:84px">Baik</td>
+                      <td class="r-cap">mengimplementasikan peraturan baris berbaris dan tata upacara pramuka penggalang.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">2</td>
+                      <td style="width:146px">Sketch</td>
+                      <td class="tc" style="width:84px">Sangat baik</td>
+                      <td class="r-cap">mampu membuat desain karakter secara manual maupun digital.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">3</td>
+                      <td style="width:146px">--</td>
+                      <td class="tc" style="width:84px">--</td>
+                      <td class="tc">--</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div class="sampel-split">
+                  <table class="sampel-table" style="margin-bottom:0">
+                    <thead><tr><th colspan="2">Ketidakhadiran</th></tr></thead>
+                    <tbody>
+                      <tr><td style="width:68%">Sakit</td><td class="tc">--</td></tr>
+                      <tr><td>Ijin</td><td class="tc">--</td></tr>
+                      <tr><td>Tanpa Keterangan</td><td class="tc">--</td></tr>
+                    </tbody>
+                  </table>
+                  <div class="sampel-box" style="margin-bottom:0">
+                    <div class="sampel-box-head">Catatan Wali Kelas</div>
+                    <div class="sampel-box-body sampel-box-body--center">Kesuksesan dimulai dari kemauan untuk terus belajar dan berusaha menjadi lebih baik setiap hari.</div>
+                  </div>
+                </div>
+
+                <div class="sampel-kenaikan">Keterangan Kenaikan Kelas : Naik ke kelas VIII</div>
+
+                <div class="sampel-sign-wrap">
+                  <div class="sampel-box">
+                    <div class="sampel-box-head">Tanggapan Orang Tua/ Wali Murid</div>
+                    <div class="sampel-box-body" style="min-height:52px"></div>
+                  </div>
+
+                  <footer class="sampel-ttd">
+                    <div class="sampel-ttd-col">
+                      <div><br>Orang Tua Murid,</div>
+                      <div style="margin-top:46px">. . . . . . . . . . . . . . . . . . . . .</div>
+                    </div>
+                    <div class="sampel-ttd-col">
+                      <div><br>Kepala Sekolah,</div>
+                      <div style="margin-top:46px">
+                        <span class="sig-name" style="text-transform:uppercase">USWATUN AISAH, M.Pd., Gr.</span>
+                        <span class="sig-placeholder">. . . . . . . . . . . . . . . . . . . . .</span>
+                      </div>
+                    </div>
+                    <div class="sampel-ttd-col">
+                      <div>Sidoarjo, 20 Juni 2026<br>Wali kelas,</div>
+                      <div style="margin-top:46px">
+                        <span class="sig-name" style="text-transform:uppercase">RIF ATUL MAHBUBAH, S.Ag.</span>
+                        <span class="sig-placeholder">. . . . . . . . . . . . . . . . . . . . .</span>
+                      </div>
+                    </div>
+                  </footer>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TEMPLATE 2: RAPOR TENGAH SEMESTER (STS)                             -->
+    <!-- =================================================================== -->
+    <section id="doc-sts" class="doc-panel" aria-label="Rapor Tengah Semester">
+      <article class="print-sheet">
+        <div class="sampel-title">LAPORAN HASIL BELAJAR TENGAH SEMESTER</div>
+        <table class="sampel-doc">
+          <thead class="sampel-repeat-head">
+            <tr>
+              <td>
+                <div class="sampel-meta">
+                  <table>
+                    <tr><td class="lbl">Nama Murid</td><td class="sep">:</td><td class="val val-bold">AFIQAH MAHESWARI</td></tr>
+                    <tr><td class="lbl">NISN</td><td class="sep">:</td><td class="val">0122354211</td></tr>
+                    <tr><td class="lbl">Sekolah</td><td class="sep">:</td><td class="val">SMPIT Darul Fikri Sidoarjo</td></tr>
+                    <tr><td class="lbl">Alamat</td><td class="sep">:</td><td class="val">Sarirogo, RT.14, RW.03, Sidoarjo</td></tr>
+                  </table>
+                  <table class="sampel-meta-right">
+                    <tr><td class="lbl">Kelas</td><td class="sep">:</td><td class="val">VII-B</td></tr>
+                    <tr><td class="lbl">Fase</td><td class="sep">:</td><td class="val">D</td></tr>
+                    <tr><td class="lbl">Semester</td><td class="sep">:</td><td class="val">1 (satu)</td></tr>
+                    <tr><td class="lbl">Tahun Ajaran</td><td class="sep">:</td><td class="val">2025/2026</td></tr>
+                  </table>
+                </div>
+              </td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="border:0;padding:0">
+                <table class="sampel-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 28px;">No</th>
+                      <th>Mata Pelajaran</th>
+                      <th style="width: 52px;">Rata UH</th>
+                      <th style="width: 52px;">Proyek</th>
+                      <th style="width: 48px;">STS</th>
+                      <th style="width: 60px;">Nilai Akhir</th>
+                      <th style="width: 225px;">Capaian Kompetensi Tengah Semester</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="tc">1</td><td>Pendidikan Agama Islam</td><td class="tc mono-num">90</td><td class="tc mono-num">94</td><td class="tc mono-num">91</td><td class="tc mono-num tb">91</td>
+                      <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam menganalisis makna asmaul husna serta adab berinteraksi.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">2</td><td>Matematika</td><td class="tc mono-num">84</td><td class="tc mono-num">86</td><td class="tc mono-num">84</td><td class="tc mono-num tb">84</td>
+                      <td class="r-cap">Menunjukkan penguasaan yang baik dalam mengoperasikan bilangan bulat serta menyelesaikan masalah aljabar linear.</td>
+                    </tr>
+                    <tr>
+                      <td class="tc">3</td><td>Baca Tulis Al-Qur'an (BTQ)</td><td class="tc mono-num">92</td><td class="tc mono-num">94</td><td class="tc mono-num">92</td><td class="tc mono-num tb">92</td>
+                      <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam melafalkan makharijul huruf dengan tepat, mempunyai hafalan 1 Juz dan 4 halaman dan sudah tertashih 1 Juz.</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div class="sampel-split">
+                  <table class="sampel-table" style="margin-bottom:0">
+                    <thead><tr><th colspan="2">Ketidakhadiran</th></tr></thead>
+                    <tbody>
+                      <tr><td style="width:68%">Sakit</td><td class="tc">--</td></tr>
+                      <tr><td>Ijin</td><td class="tc">1 hari</td></tr>
+                      <tr><td>Tanpa Keterangan</td><td class="tc">--</td></tr>
+                    </tbody>
+                  </table>
+                  <div class="sampel-box" style="margin-bottom:0">
+                    <div class="sampel-box-head">Catatan Wali Kelas</div>
+                    <div class="sampel-box-body sampel-box-body--center">Perkembangan belajar sangat stabil pada paruh pertama semester. Kerja sama dengan orang tua dalam pendampingan belajar di rumah berjalan sangat baik.</div>
+                  </div>
+                </div>
+
+                <div class="sampel-sign-wrap">
+                  <div class="sampel-box">
+                    <div class="sampel-box-head">Tanggapan Orang Tua/ Wali Murid</div>
+                    <div class="sampel-box-body" style="min-height:52px"></div>
+                  </div>
+                  <footer class="sampel-ttd two-col">
+                    <div class="sampel-ttd-col">
+                      <div><br>Orang Tua Murid,</div>
+                      <div style="margin-top:46px">. . . . . . . . . . . . . . . . . . . . .</div>
+                    </div>
+                    <div class="sampel-ttd-col">
+                      <div>Sidoarjo, 10 Oktober 2025<br>Wali kelas,</div>
+                      <div style="margin-top:46px">
+                        <span class="sig-name" style="text-transform:uppercase">RIF ATUL MAHBUBAH, S.Ag.</span>
+                        <span class="sig-placeholder">. . . . . . . . . . . . . . . . . . . . .</span>
+                      </div>
+                    </div>
+                  </footer>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TEMPLATE 3: BUKU INDUK SISWA (REKAP LINTAS SEMESTER VII-IX)        -->
+    <!-- =================================================================== -->
+    <section id="doc-induk" class="doc-panel" aria-label="Buku Induk Siswa">
+      <article class="print-sheet">
+        <header class="kop">
+          <img src="assets/logo-dafi.png" alt="Logo Sekolah" class="kop-logo" onerror="this.style.display='none'">
+          <div class="kop-text">
+            <div class="kop-yayasan">Yayasan Darul Fikri Sidoarjo</div>
+            <div class="kop-sekolah">SMP ISLAM TERPADU DARUL FIKRI</div>
+            <div class="kop-alamat">Jl. Sarirogo No. 1, Sarirogo, Kec. Sidoarjo, Kab. Sidoarjo · NPSN: 20500000</div>
+          </div>
+        </header>
+
+        <div class="doc-heading">
+          <h1>Lembar Buku Induk Peserta Didik</h1>
+          <p>Rekam Akademik, Kokurikuler &amp; Kehadiran Lintas Semester (Kelas VII – IX)</p>
+        </div>
+
+        <div class="sec-title">I. Identitas Peserta Didik</div>
+        <div class="meta-grid">
+          <table class="meta-table">
+            <tr><td class="lbl">Nama Lengkap</td><td class="sep">:</td><td class="val">Ahmad Fauzan Pratama</td></tr>
+            <tr><td class="lbl">NIS / NISN</td><td class="sep">:</td><td class="val">242507001 / 0114829103</td></tr>
+            <tr><td class="lbl">Tempat, Tanggal Lahir</td><td class="sep">:</td><td class="val">Sidoarjo, 14 Maret 2012</td></tr>
+            <tr><td class="lbl">Diterima di Kelas</td><td class="sep">:</td><td class="val">VII A (Tahun Pelajaran 2024/2025)</td></tr>
+          </table>
+          <table class="meta-table">
+            <tr><td class="lbl">Status Saat Ini</td><td class="sep">:</td><td class="val">Aktif — Kelas VIII A</td></tr>
+            <tr><td class="lbl">Nama Wali Murid</td><td class="sep">:</td><td class="val">Hendra Pratama</td></tr>
+            <tr><td class="lbl">Tahun Lulus / Ijazah</td><td class="sep">:</td><td class="val">Belum Lulus (Berjalan)</td></tr>
+          </table>
+        </div>
+
+        <div class="sec-title">II. Rekapitulasi Nilai Rapor Intrakurikuler Per Semester</div>
+        <table class="r-table">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width: 26px;">No</th>
+              <th rowspan="2">Mata Pelajaran</th>
+              <th colspan="2">Kelas VII (2024/2025)</th>
+              <th colspan="2">Kelas VIII (2025/2026)</th>
+              <th colspan="2">Kelas IX (2026/2027)</th>
+              <th rowspan="2" style="width: 50px;">Rata-rata</th>
+            </tr>
+            <tr>
+              <th style="width: 40px;">Smt 1</th><th style="width: 40px;">Smt 2</th>
+              <th style="width: 40px;">Smt 3</th><th style="width: 40px;">Smt 4</th>
+              <th style="width: 40px;">Smt 5</th><th style="width: 40px;">Smt 6</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="tc">1</td><td class="tb">Pendidikan Agama Islam</td>
+              <td class="tc mono-num">89</td><td class="tc mono-num">90</td>
+              <td class="tc mono-num">91</td><td class="tc mono-num">92</td>
+              <td class="tc">-</td><td class="tc">-</td><td class="tc mono-num">90.5</td>
+            </tr>
+            <tr>
+              <td class="tc">2</td><td class="tb">Pendidikan Pancasila</td>
+              <td class="tc mono-num">85</td><td class="tc mono-num">86</td>
+              <td class="tc mono-num">87</td><td class="tc mono-num">88</td>
+              <td class="tc">-</td><td class="tc">-</td><td class="tc mono-num">86.5</td>
+            </tr>
+            <tr>
+              <td class="tc">3</td><td class="tb">Bahasa Indonesia</td>
+              <td class="tc mono-num">87</td><td class="tc mono-num">88</td>
+              <td class="tc mono-num">89</td><td class="tc mono-num">90</td>
+              <td class="tc">-</td><td class="tc">-</td><td class="tc mono-num">88.5</td>
+            </tr>
+            <tr>
+              <td class="tc">4</td><td class="tb">Matematika</td>
+              <td class="tc mono-num">82</td><td class="tc mono-num">84</td>
+              <td class="tc mono-num">83</td><td class="tc mono-num">85</td>
+              <td class="tc">-</td><td class="tc">-</td><td class="tc mono-num">83.5</td>
+            </tr>
+            <tr>
+              <td class="tc">5</td><td class="tb">Ilmu Pengetahuan Alam (IPA)</td>
+              <td class="tc mono-num">86</td><td class="tc mono-num">87</td>
+              <td class="tc mono-num">88</td><td class="tc mono-num">89</td>
+              <td class="tc">-</td><td class="tc">-</td><td class="tc mono-num">87.5</td>
+            </tr>
+            <tr>
+              <td class="tc">6</td><td class="tb">Bahasa Inggris</td>
+              <td class="tc mono-num">85</td><td class="tc mono-num">86</td>
+              <td class="tc mono-num">86</td><td class="tc mono-num">87</td>
+              <td class="tc">-</td><td class="tc">-</td><td class="tc mono-num">86.0</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sec-title">III. Riwayat Kehadiran, Ekstrakurikuler &amp; Kokurikuler Per Semester</div>
+        <table class="r-table">
+          <thead>
+            <tr>
+              <th>Semester / Tahun</th>
+              <th>Kelas</th>
+              <th>S / I / A</th>
+              <th>Ekstrakurikuler</th>
+              <th>Tema Kokurikuler (Profil Dominan)</th>
+              <th>Keputusan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Ganjil 2024/2025</td><td class="tc">VII A</td><td class="tc">1 / 0 / 0</td>
+              <td>Pramuka (A), KIR (B)</td><td>Adab &amp; Budaya Pesantren (BSH)</td><td class="tc">-</td>
+            </tr>
+            <tr>
+              <td>Genap 2024/2025</td><td class="tc">VII A</td><td class="tc">2 / 1 / 0</td>
+              <td>Pramuka (A), KIR (A)</td><td>Bhinneka di Sekolahku (SB)</td><td class="tc tb">Naik VIII A</td>
+            </tr>
+            <tr>
+              <td>Ganjil 2025/2026</td><td class="tc">VIII A</td><td class="tc">0 / 1 / 0</td>
+              <td>Pramuka (A), KIR (A)</td><td>Literasi Digital Sehat (BSH)</td><td class="tc">-</td>
+            </tr>
+            <tr>
+              <td>Genap 2025/2026</td><td class="tc">VIII A</td><td class="tc">1 / 1 / 0</td>
+              <td>Pramuka (A), KIR (A), Tahfidz (B)</td><td>Aksi Ekologi Hijau (SB)</td><td class="tc tb">Naik IX A</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <footer class="ttd-wrap two-col" style="margin-top: 20px;">
+          <div></div>
+          <div>
+            <div>Sidoarjo, 20 Juni 2026<br>Kepala SMPIT Darul Fikri</div>
+            <div class="ttd-space"></div>
+            <div class="ttd-line">
+              <span class="sig-name">Ustadz H. Ahmad Yani, M.Pd.</span>
+              <span class="sig-placeholder">.........................................</span>
+            </div>
+            <div class="ttd-nip sig-name">NIY. 201401003</div>
+          </div>
+        </footer>
+      </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TEMPLATE 4: TRANSKRIP NILAI RAPOR (TNR - DOKUMEN KELULUSAN)         -->
+    <!-- =================================================================== -->
+    <section id="doc-tnr" class="doc-panel" aria-label="Transkrip Nilai Rapor">
+      <article class="print-sheet">
+        <header class="kop">
+          <img src="assets/logo-dafi.png" alt="Logo Sekolah" class="kop-logo" onerror="this.style.display='none'">
+          <div class="kop-text">
+            <div class="kop-yayasan">Yayasan Darul Fikri Sidoarjo</div>
+            <div class="kop-sekolah">SMP ISLAM TERPADU DARUL FIKRI</div>
+            <div class="kop-alamat">Jl. Sarirogo No. 1, Sarirogo, Kec. Sidoarjo, Kab. Sidoarjo · Telp. (031) 8958888</div>
+          </div>
+        </header>
+
+        <div class="doc-heading">
+          <h1>Transkrip Nilai Rapor (TNR)</h1>
+          <p>Nomor Surat: 421.3 / TNR-2026 / SMPIT-DAFI / 001</p>
+        </div>
+
+        <div class="meta-grid">
+          <table class="meta-table">
+            <tr><td class="lbl">Nama Peserta Didik</td><td class="sep">:</td><td class="val">Ahmad Fauzan Pratama</td></tr>
+            <tr><td class="lbl">NIS / NISN</td><td class="sep">:</td><td class="val">242507001 / 0114829103</td></tr>
+          </table>
+          <table class="meta-table">
+            <tr><td class="lbl">Kurikulum</td><td class="sep">:</td><td class="val">Kurikulum Merdeka</td></tr>
+            <tr><td class="lbl">Status Kelulusan</td><td class="sep">:</td><td class="val">LULUS / Contoh Pratinjau</td></tr>
+          </table>
+        </div>
+
+        <div class="sec-title">Rekapitulasi Nilai Rapor Semester 1 s.d. Semester 6</div>
+        <table class="r-table">
+          <thead>
+            <tr>
+              <th style="width: 28px;">No</th>
+              <th>Mata Pelajaran</th>
+              <th style="width: 44px;">Smt 1</th>
+              <th style="width: 44px;">Smt 2</th>
+              <th style="width: 44px;">Smt 3</th>
+              <th style="width: 44px;">Smt 4</th>
+              <th style="width: 44px;">Smt 5</th>
+              <th style="width: 44px;">Smt 6</th>
+              <th style="width: 66px;">Nilai Akhir</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="tc">1</td><td class="tb">Pendidikan Agama Islam &amp; Budi Pekerti</td><td class="tc">89</td><td class="tc">90</td><td class="tc">91</td><td class="tc">92</td><td class="tc">93</td><td class="tc">94</td><td class="tc mono-num">91.50</td></tr>
+            <tr><td class="tc">2</td><td class="tb">Pendidikan Pancasila</td><td class="tc">85</td><td class="tc">86</td><td class="tc">87</td><td class="tc">88</td><td class="tc">89</td><td class="tc">90</td><td class="tc mono-num">87.50</td></tr>
+            <tr><td class="tc">3</td><td class="tb">Bahasa Indonesia</td><td class="tc">87</td><td class="tc">88</td><td class="tc">89</td><td class="tc">90</td><td class="tc">91</td><td class="tc">92</td><td class="tc mono-num">89.50</td></tr>
+            <tr><td class="tc">4</td><td class="tb">Matematika</td><td class="tc">82</td><td class="tc">84</td><td class="tc">83</td><td class="tc">85</td><td class="tc">87</td><td class="tc">88</td><td class="tc mono-num">84.83</td></tr>
+            <tr><td class="tc">5</td><td class="tb">Ilmu Pengetahuan Alam (IPA)</td><td class="tc">86</td><td class="tc">87</td><td class="tc">88</td><td class="tc">89</td><td class="tc">90</td><td class="tc">91</td><td class="tc mono-num">88.50</td></tr>
+            <tr><td class="tc">6</td><td class="tb">Bahasa Inggris</td><td class="tc">85</td><td class="tc">86</td><td class="tc">86</td><td class="tc">87</td><td class="tc">88</td><td class="tc">90</td><td class="tc mono-num">87.00</td></tr>
+            <tr style="background: #F3F4F6;">
+              <td colspan="2" class="tb tc">Rata-Rata Keseluruhan</td>
+              <td class="tc tb">85.67</td><td class="tc tb">86.83</td><td class="tc tb">87.33</td><td class="tc tb">88.50</td><td class="tc tb">89.67</td><td class="tc tb">90.83</td>
+              <td class="tc mono-num" style="color: var(--red-dark);">88.14</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p style="font-size: 8.6pt; color: var(--muted); margin-top: 8px;">
+          Transkrip nilai rapor ini disusun sesuai dengan data hasil belajar peserta didik pada seluruh semester di SMPIT Darul Fikri Sidoarjo untuk digunakan sebagaimana mestinya.
+        </p>
+
+        <footer class="ttd-wrap two-col" style="margin-top: 24px;">
+          <div></div>
+          <div>
+            <div>Sidoarjo, 20 Juni 2026<br>Kepala SMPIT Darul Fikri</div>
+            <div class="ttd-space"></div>
+            <div class="ttd-line">
+              <span class="sig-name">Ustadz H. Ahmad Yani, M.Pd.</span>
+              <span class="sig-placeholder">.........................................</span>
+            </div>
+            <div class="ttd-nip sig-name">NIY. 201401003</div>
+          </div>
+        </footer>
+      </article>
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.tab-btn[data-doc]');
+      const panels = document.querySelectorAll('.doc-panel');
+      tabs.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-doc');
+          tabs.forEach(t => {
+            const active = t === btn;
+            t.classList.toggle('active', active);
+            t.setAttribute('aria-selected', String(active));
+          });
+          panels.forEach(p => p.classList.toggle('active', p.id === target));
+        });
+      });
+      const sigToggle = document.getElementById('toggle-ttd');
+      const root = document.getElementById('preview-root');
+      if (sigToggle && root) {
+        sigToggle.addEventListener('change', () => {
+          root.classList.toggle('sig-hidden', !sigToggle.checked);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -407,7 +407,7 @@
                     <div class="card-shadow">
                         <div class="section-head">
                             <h4>Input Capaian Kompetensi</h4>
-                            <span class="hint">Pisahkan pengisian Tengah Semester (STS) &amp; Akhir Semester (SAS) · maks. 25 kata</span>
+                            <span class="hint">Pisahkan pengisian Tengah Semester (STS · maks. 25 kata) &amp; Akhir Semester (SAS · maks. 30 kata)</span>
                         </div>
 
                         <div id="c-ro-notice" class="callout hidden mb-3" role="status" aria-live="polite"></div>
@@ -496,7 +496,7 @@
                                 </div>
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                                     <label for="c-sas-text" class="field-label mb-0">Deskripsi Akhir Semester (SAS)</label>
-                                    <span id="c-sas-count" class="badge badge-neutral" aria-live="polite">0/25 kata</span>
+                                    <span id="c-sas-count" class="badge badge-neutral" aria-live="polite">0/30 kata</span>
                                 </div>
                                 <textarea id="c-sas-text" class="input-field" rows="3" placeholder="Contoh: memecahkan sistem persamaan linear dua variabel dan menyajikan grafik."></textarea>
                                 <div id="c-sas-preview" class="preview-hint-box mt-2"></div>
@@ -980,11 +980,11 @@
 
                             <div>
                                 <div class="section-head" style="padding-bottom:.5rem;margin-bottom:.65rem">
-                                    <h4 class="text-subhead">Riwayat Kelas, Kokurikuler, Ekstrakurikuler, Keputusan &amp; Refleksi</h4>
+                                    <h4 id="induk-hist-title" class="text-subhead">Riwayat Kelas, Kokurikuler, Ekstrakurikuler, Keputusan &amp; Refleksi</h4>
                                 </div>
                                 <div class="table-wrap">
                                     <table class="data-table">
-                                        <thead><tr><th>Periode</th><th>Kelas</th><th>S / I / A</th><th>Ekstrakurikuler</th><th>Kokurikuler (Profil Lulusan)</th><th>Keputusan &amp; Refleksi Siswa</th></tr></thead>
+                                        <thead><tr><th>Periode</th><th>Kelas</th><th>S / I / A</th><th>Ekstrakurikuler</th><th id="induk-th-kok">Kokurikuler (Profil Lulusan)</th><th>Keputusan &amp; Refleksi Siswa</th></tr></thead>
                                         <tbody id="induk-hist-body"></tbody>
                                     </table>
                                 </div>

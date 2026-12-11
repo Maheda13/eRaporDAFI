@@ -2971,7 +2971,8 @@
     s = s.replace(/[\s.,;:?!]+$/g, '').trim();
     return s ? s + '.' : '';
   }
-  function analyzeCapaianKaidah(raw) {
+  function analyzeCapaianKaidah(raw, maxWords) {
+    const wordLimit = Number(maxWords) > 0 ? Number(maxWords) : 25;
     const str = String(raw === undefined || raw === null ? '' : raw);
     const trimmed = str.trim();
     const words = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
@@ -3025,8 +3026,8 @@
     } else if (!/\.$/.test(flat)) {
       issues.push({ code: 'TANPA_TITIK', label: 'Belum diakhiri tanda titik', detail: 'Akhiri deskripsi capaian dengan tanda titik (.).' });
     }
-    if (wordCount > 25) {
-      issues.push({ code: 'MELEBIHI_BATAS_KATA', label: 'Melebihi 25 kata', detail: 'Deskripsi maksimal 25 kata (saat ini ' + wordCount + ' kata).' });
+    if (wordCount > wordLimit) {
+      issues.push({ code: 'MELEBIHI_BATAS_KATA', label: 'Melebihi ' + wordLimit + ' kata', detail: 'Deskripsi maksimal ' + wordLimit + ' kata (saat ini ' + wordCount + ' kata).' });
     } else if (wordCount < 3) {
       issues.push({ code: 'TERLALU_SINGKAT', label: 'Terlalu singkat (< 3 kata)', detail: 'Jelaskan kompetensi yang dicapai siswa minimal 3 kata agar informatif.' });
     }
@@ -3046,12 +3047,12 @@
     sts: {
       textId: 'c-text', countId: 'c-count', previewId: 'c-preview',
       boxId: 'c-kaidah-box', titleId: 'c-kaidah-title', listId: 'c-kaidah-list',
-      fixBtnId: 'btn-c-autofix', label: 'STS'
+      fixBtnId: 'btn-c-autofix', label: 'STS', maxWords: 25
     },
     sas: {
       textId: 'c-sas-text', countId: 'c-sas-count', previewId: 'c-sas-preview',
       boxId: 'c-sas-kaidah-box', titleId: 'c-sas-kaidah-title', listId: 'c-sas-kaidah-list',
-      fixBtnId: 'btn-c-sas-autofix', label: 'SAS'
+      fixBtnId: 'btn-c-sas-autofix', label: 'SAS', maxWords: 30
     }
   };
   let capaianFormLoadedKey = '';
@@ -3100,7 +3101,7 @@
     const hint = $('#c-form-hint');
     if (hint) {
       hint.textContent = isSas
-        ? 'Isi ringkasan materi Akhir Semester (maksimal 25 kata); biarkan kosong bila masih sama dengan STS.'
+        ? 'Isi ringkasan materi Akhir Semester (maksimal 30 kata); biarkan kosong bila masih sama dengan STS.'
         : 'Isi ringkasan materi Tengah Semester (maksimal 25 kata) yang disambung setelah kata "dalam".';
     }
     const kelas = $('#c-kelas')?.value || '', kode = $('#c-mapel')?.value || '';
@@ -3153,8 +3154,8 @@
       const hasActive = !!activeText.trim();
       if (hasSts) stsFilled++;
       if (hasSas) sasFilled++;
-      const kSts = hasSts ? analyzeCapaianKaidah(stsText) : null;
-      const kSas = hasSas ? analyzeCapaianKaidah(sasText) : null;
+      const kSts = hasSts ? analyzeCapaianKaidah(stsText, 25) : null;
+      const kSas = hasSas ? analyzeCapaianKaidah(sasText, 30) : null;
       const kActive = isSas ? kSas : kSts;
       const hasIssueActive = Boolean(kActive && !kActive.ok);
       if (hasIssueActive) issueRows++;
@@ -3334,7 +3335,7 @@
   function renderCapaianKaidahUi(kind) {
     const cfg = CAPAIAN_FIELDS[kind] || CAPAIAN_FIELDS.sts;
     const raw = $('#' + cfg.textId)?.value || '';
-    const analysis = analyzeCapaianKaidah(raw);
+    const analysis = analyzeCapaianKaidah(raw, cfg.maxWords || 25);
     const prevEl = $('#' + cfg.previewId);
     const box = $('#' + cfg.boxId);
     const titleEl = $('#' + cfg.titleId);
@@ -3383,10 +3384,11 @@
     const targets = kind ? [kind] : ['sts', 'sas'];
     targets.forEach(k => {
       const cfg = CAPAIAN_FIELDS[k];
+      const maxWords = cfg.maxWords || 25;
       const analysis = renderCapaianKaidahUi(k);
       const el = $('#' + cfg.countId); if (!el) return;
-      el.textContent = analysis.wordCount + '/25 kata';
-      el.className = 'badge ' + (analysis.wordCount > 25 ? 'badge-bad' : 'badge-neutral');
+      el.textContent = analysis.wordCount + '/' + maxWords + ' kata';
+      el.className = 'badge ' + (analysis.wordCount > maxWords ? 'badge-bad' : 'badge-neutral');
     });
   }
   async function saveCapaian(button) {
@@ -3402,8 +3404,9 @@
     const teksSas = !isSas && capaianFormLoadedKey !== key ? (cached ? (cached.capaianSas || '') : rawSas) : (rawSas || (!isSas && cached ? cached.capaianSas || '' : ''));
     const activeVal = isSas ? teksSas : teks;
     const activeLabel = isSas ? 'SAS' : 'STS';
-    const aActive = analyzeCapaianKaidah(activeVal);
-    if (aActive.wordCount > 25) return toast('Capaian ' + activeLabel + ' maksimal 25 kata.', false);
+    const maxWords = isSas ? 30 : 25;
+    const aActive = analyzeCapaianKaidah(activeVal, maxWords);
+    if (aActive.wordCount > maxWords) return toast('Capaian ' + activeLabel + ' maksimal ' + maxWords + ' kata.', false);
     if (isBtqKode(kode) && BTQ_HAFALAN_RE.test(activeVal)) {
       const okBtq = await confirmBar('Deskripsi BTQ sebaiknya fokus pada kemampuan baca/tajwid, karena kalimat hafalan & tashih santri akan otomatis ditambahkan dari menu Capaian Tahfidz. Tetap simpan teks ini?', 'Tetap Simpan');
       if (!okBtq) return;
@@ -3537,9 +3540,9 @@
     const el = $('#n-upload-cols-note'); if (!el) return;
     if (activeNilaiMode === 'sas') {
       el.innerHTML = '<strong>Format Kolom Excel (Mode SAS · Mulai A1):</strong><br>'
-        + '<code>1.NIS</code> | <code>2.Nama</code> | <code>3.UH1</code>–<code>7.UH5</code> | <code>8.STS (terkunci)</code> | <code>9.SAS</code>'
+        + '<code>1.NIS</code> | <code>2.Nama</code> | <code>3.UH1</code>–<code>7.UH5</code> | <code>8.STS (terkunci ≥ 80)</code> | <code>9.SAS</code>'
         + (hasProyek ? ' | <code>10.Proyek (opsional)</code>' : '')
-        + '<br><span class="text-xs" style="color:var(--ink-3)">Catatan Mode SAS: nilai STS &amp; UH 1–5 yang sudah terisi sebelumnya tetap terkunci dan diabaikan saat upload; UH yang kosong tetap tersimpan.</span>';
+        + '<br><span class="text-xs" style="color:var(--ink-3)">Catatan Mode SAS: nilai STS ≥ 80 dan UH 1–5 yang sudah terisi sebelumnya terkunci dan diabaikan saat upload; nilai STS &lt; 80 (remidi) &amp; UH kosong tetap tersimpan.</span>';
       return;
     }
     el.innerHTML = '<strong>Format Kolom Excel Wajib (Mode STS · Mulai A1):</strong><br>'
@@ -3669,7 +3672,7 @@
     const info = $('#n-mode-info');
     if (info) {
       info.innerHTML = isSas
-        ? '<i class="fas fa-lock" aria-hidden="true"></i> <span><b>Mode SAS Aktif:</b> Nilai <b>STS</b> dan kolom <b>UH 1–5</b> yang sudah terisi sebelumnya terkunci otomatis. Kolom UH yang masih kosong tetap terbuka untuk ulangan harian setelah STS bersama kolom <b>SAS</b>.</span>'
+        ? '<i class="fas fa-lock" aria-hidden="true"></i> <span><b>Mode SAS Aktif:</b> Nilai <b>STS ≥ 80</b> dan kolom <b>UH 1–5</b> yang sudah terisi sebelumnya terkunci otomatis. Nilai <b>STS &lt; 80</b> (remidi) dan kolom UH yang masih kosong tetap terbuka bersama kolom <b>SAS</b>.</span>'
         : '<i class="fas fa-pen" aria-hidden="true"></i> <span><b>Mode STS Aktif:</b> Isi nilai <b>UH 1–5</b> dan <b>STS</b>. Nilai SAS dipisahkan pada tab <b>Mode SAS</b> (nilai SAS tersimpan tidak berubah saat menyimpan dari tab ini).</span>';
     }
     const s = $('#n-sem')?.value || '', t = $('#n-thn')?.value || '';
@@ -3693,7 +3696,7 @@
     }
     if (!data || !data.length) { area.innerHTML = '<div class="empty-state">Belum ada siswa pada kelas ini.</div>'; return; }
     let html = '<table class="data-table" style="min-width:740px"><thead><tr><th rowspan="2" class="sticky sticky-end">Nama Siswa</th><th colspan="5" class="center">Ulangan Harian</th>'
-      + '<th rowspan="2" class="center col-sts">STS' + (isSas ? ' <span class="lock-badge" title="Nilai STS terkunci pada Mode SAS"><i class="fas fa-lock" aria-hidden="true"></i></span>' : '') + '</th>'
+      + '<th rowspan="2" class="center col-sts">STS' + (isSas ? ' <span class="lock-badge" title="Nilai STS ≥ 80 terkunci pada Mode SAS (nilai &lt; 80 terbuka untuk remidi)"><i class="fas fa-lock" aria-hidden="true"></i></span>' : '') + '</th>'
       + (isSas ? '<th rowspan="2" class="center col-sas">SAS</th>' : '')
       + (proyekOn ? '<th rowspan="2" class="center" style="box-shadow:inset 3px 0 0 #8B5CF6">Proyek</th>' : '')
       + '<th rowspan="2" class="center">Nilai Akhir ' + (isSas ? 'SAS' : 'STS') + '</th></tr><tr><th class="center">1</th><th class="center">2</th><th class="center">3</th><th class="center">4</th><th class="center">5</th></tr></thead><tbody>';
@@ -3708,10 +3711,14 @@
           + (lockedUh ? ' disabled title="UH ' + i + ' sudah terisi sebelumnya dan dikunci di Mode SAS"' : '')
           + ' aria-label="UH ' + i + ' — ' + esc(r.nama) + (lockedUh ? ' (terkunci)' : '') + '"></td>';
       });
-      html += '<td class="center col-sts" style="padding:.4rem .3rem"><input type="number" inputmode="decimal" class="grade-input sts' + (isSas ? ' grade-locked' : '') + '"'
+      const stsLocked = isSas && scoreValid(r.sts) && Number(r.sts) >= 80;
+      const stsTitle = isSas
+        ? (stsLocked ? 'Nilai STS (≥ 80) terkunci pada Mode SAS' : (scoreValid(r.sts) ? 'Nilai STS < 80 terbuka untuk remidi di Mode SAS' : 'Nilai STS belum terisi (terbuka di Mode SAS)'))
+        : '';
+      html += '<td class="center col-sts" style="padding:.4rem .3rem"><input type="number" inputmode="decimal" class="grade-input sts' + (stsLocked ? ' grade-locked' : '') + '"'
         + ' value="' + esc(r.sts ?? '') + '" data-original-value="' + esc(r.sts ?? '') + '" min="0" max="100" step="0.01"'
-        + (isSas ? ' disabled title="Nilai STS sudah dikunci pada Mode SAS"' : '')
-        + ' aria-label="STS — ' + esc(r.nama) + (isSas ? ' (terkunci)' : '') + '"></td>';
+        + (stsLocked ? ' disabled title="' + esc(stsTitle) + '"' : (stsTitle ? ' title="' + esc(stsTitle) + '"' : ''))
+        + ' aria-label="STS — ' + esc(r.nama) + (stsLocked ? ' (terkunci)' : (isSas && scoreValid(r.sts) ? ' (remidi)' : '')) + '"></td>';
       if (isSas) {
         html += '<td class="center col-sas" style="padding:.4rem .3rem"><input type="number" inputmode="decimal" class="grade-input sas"'
           + ' value="' + esc(r.sas ?? '') + '" data-original-value="' + esc(r.sas ?? '') + '" min="0" max="100" step="0.01"'
@@ -3808,6 +3815,12 @@
               inp.title = 'Sudah terisi sebelumnya (terkunci di mode SAS)';
             }
           });
+          const stsInp = tr.querySelector('.sts');
+          if (stsInp && !stsInp.disabled && scoreValid(stsInp.value) && Number(stsInp.value) >= 80) {
+            stsInp.disabled = true;
+            stsInp.classList.add('grade-locked');
+            stsInp.title = 'Nilai STS (≥ 80) terkunci pada Mode SAS';
+          }
         });
       }
       safeMsg('n-status-m',r.saved+' nilai ('+modeLabel+') diproses; '+r.duplicatesRemoved+' duplikat dibersihkan.',true);
@@ -3860,8 +3873,9 @@
         const keys = isSas
           ? (proyekOn ? ['uh1','uh2','uh3','uh4','uh5','sts','sas','proyek'] : ['uh1','uh2','uh3','uh4','uh5','sts','sas'])
           : ['uh1','uh2','uh3','uh4','uh5','sts'];
+        const stsLocked = isSas && scoreValid(prev.sts) && Number(prev.sts) >= 80;
         keys.forEach((key,j)=>{
-          if (isSas && (key === 'sts' || (key.startsWith('uh') && scoreValid(prev[key])))) {
+          if (isSas && ((key === 'sts' && stsLocked) || (key.startsWith('uh') && scoreValid(prev[key])))) {
             const cellNorm = normC(row[j+2]);
             if (cellNorm !== '' && cellNorm !== normC(prev[key])) {
               skippedLockedCount++;
@@ -4877,19 +4891,21 @@
   function appendRaporExtraPreview(area, d) {
     const box = document.createElement('div');
     box.className = 'callout mb-4';
+    const sek = (d.meta && d.meta.sekolah) || {};
+    const kokEnabled = sek.enableKokurikuler !== undefined ? (sek.enableKokurikuler !== 'false') : isKokurikulerEnabled();
+    const sikapEnabled = sek.enablePenilaianSikap !== undefined ? (sek.enablePenilaianSikap !== 'false') : isSikapEnabled();
     const abs = d.absensi || { s: 0, i: 0, a: 0 };
     const eks = (d.ekstrakurikuler || []).map(e => e.nama + ' (' + e.nilai + (e.deskripsi ? ': ' + e.deskripsi : '') + ')').join('; ') || '-';
-    const kok = isKokurikulerEnabled() ? (d.kokurikuler || []).map(k => k.judul + (k.ringkasanDimensi ? ': ' + k.ringkasanDimensi : '')).join(' | ') : '';
+    const kok = kokEnabled ? (d.kokurikuler || []).map(k => k.judul + (k.ringkasanDimensi ? ': ' + k.ringkasanDimensi : '')).join(' | ') : '';
     const cat = d.catatanWali || {};
     const lines = [
       'Absensi — Sakit: ' + abs.s + ' · Izin: ' + abs.i + ' · Tanpa Keterangan: ' + abs.a,
       'Ekstrakurikuler: ' + eks
     ];
     if (kok) lines.push('Kokurikuler: ' + kok);
-    if (isSikapEnabled() && (cat.spiritual || cat.sosial)) lines.push('Sikap — Spiritual: ' + (cat.spiritual || '-') + ' · Sosial: ' + (cat.sosial || '-'));
+    if (sikapEnabled && (cat.spiritual || cat.sosial)) lines.push('Sikap — Spiritual: ' + (cat.spiritual || '-') + ' · Sosial: ' + (cat.sosial || '-'));
     if (cat.catatan) lines.push('Catatan Wali: ' + cat.catatan);
     if (cat.keputusan) lines.push('Keputusan Akhir Tahun: ' + cat.keputusan);
-    const sek = (d.meta && d.meta.sekolah) || {};
     const tgl = (d.meta && d.meta.tanggalRapor) || '';
     if (tgl || sek.kepalaSekolah) {
       lines.push('Penerbitan Rapor: ' + (sek.kotaTerbit ? sek.kotaTerbit + ', ' : '') + (tgl || '-') + (sek.kepalaSekolah ? ' · Kepsek: ' + sek.kepalaSekolah : ''));
@@ -4948,6 +4964,29 @@
     if (s === 'genap' || s === '2') return '2 (dua)';
     return String(sem || '-');
   }
+  /** Format nama pejabat/guru menjadi kapital di awal kata, dengan gelar setelah koma rapi. */
+  function formatPersonNameTitleCase(raw) {
+    const s = String(raw === undefined || raw === null ? '' : raw).trim().replace(/\s+/g, ' ');
+    if (!s || /^[.\-]+$/.test(s)) return s;
+    const capDotToken = tok => tok.split('.').map(part => {
+      if (!part) return '';
+      return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+    }).join('.');
+    return s.split(',').map((seg, segIdx) => {
+      const clean = seg.trim();
+      if (!clean) return '';
+      return clean.split(' ').map(w => {
+        if (!w) return '';
+        if (segIdx > 0 || w.includes('.')) {
+          return /[a-z]/.test(w) && /[A-Z]/.test(w) ? w : capDotToken(w);
+        }
+        return w.split(/(['-])/).map(part => {
+          if (part === "'" || part === '-' || !part) return part;
+          return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+        }).join('');
+      }).join(' ');
+    }).filter(Boolean).join(', ');
+  }
   function buildRaportSheetHtml(d) {
     const sek = (d.meta && d.meta.sekolah) || {};
     const siswa = d.siswa || {};
@@ -4995,7 +5034,7 @@
       nilaiHtml += '</tbody></table>';
     } else {
       nilaiHtml = '<table class="r-sampel-table"><thead><tr>'
-        + '<th style="width:32px">No</th><th style="width:170px">Mata Pelajaran</th><th style="width:60px">Nilai<br>Akhir</th><th>Capaian Kompetensi</th>'
+        + '<th style="width:34px">No</th><th style="width:184px">Mata Pelajaran</th><th style="width:66px">Nilai<br>Akhir</th><th>Capaian Kompetensi</th>'
         + '</tr></thead><tbody>';
       (d.nilai || []).forEach((n, i) => {
         nilaiHtml += '<tr><td class="r-tc">' + (i + 1) + '</td><td>' + esc(n.mapel) + '</td>'
@@ -5007,7 +5046,7 @@
     }
 
     const dimMap = DIMENSI_PROFIL_DEFAULT.reduce((m, x) => { m[x.kode] = x; return m; }, {});
-    const kokAllowed = isKokurikulerEnabled() && sek.enableKokurikuler !== 'false';
+    const kokAllowed = sek.enableKokurikuler !== undefined ? (sek.enableKokurikuler !== 'false') : isKokurikulerEnabled();
     const kokHtml = kokAllowed ? buildKokurikulerProseHtml(d.kokurikuler || [], dimMap) : '';
 
     const predLabel = p => p === 'A' ? 'Sangat baik' : p === 'B' ? 'Baik' : p === 'C' ? 'Cukup' : (p || '--');
@@ -5031,6 +5070,7 @@
       eksHtml += '</tbody></table>';
     }
 
+    const sikapAllowed = sek.enablePenilaianSikap !== undefined ? (sek.enablePenilaianSikap !== 'false') : isSikapEnabled();
     const absFmt = v => (Number(v) > 0 ? (String(v) + ' hari') : '--');
     const absSplitHtml = '<div class="r-sampel-split">'
       + '<table class="r-sampel-table" style="margin-bottom:0"><thead><tr><th colspan="2">Ketidakhadiran</th></tr></thead><tbody>'
@@ -5041,7 +5081,7 @@
       + '<div class="r-sampel-box" style="margin-bottom:0">'
       + '<div class="r-sampel-box-head">Catatan Wali Kelas</div>'
       + '<div class="r-sampel-box-body r-sampel-box-body--center">' + esc(cat.catatan || '-')
-      + (isSikapEnabled() && sek.enablePenilaianSikap !== 'false' && (cat.spiritual || cat.sosial) ? '<div style="margin-top:4px;font-size:8pt;color:#374151">Sikap Spiritual: ' + esc(cat.spiritual || '-') + ' · Sosial: ' + esc(cat.sosial || '-') + '</div>' : '')
+      + (sikapAllowed && (cat.spiritual || cat.sosial) ? '<div style="margin-top:4px;font-size:8pt;color:#374151">Sikap Spiritual: ' + esc(cat.spiritual || '-') + ' · Sosial: ' + esc(cat.sosial || '-') + '</div>' : '')
       + '</div></div></div>';
 
     const isIx = /^(IX|XII)\b/i.test(String(siswa.kelas || '').trim());
@@ -5055,20 +5095,22 @@
       + '<div class="r-sampel-box-body" style="min-height:52px"></div></div>';
 
     const nipTxt = String(sek.nipKepala || '').trim();
+    const waliNameTxt = formatPersonNameTitleCase(d.waliKelas || '');
+    const kepsekNameTxt = formatPersonNameTitleCase(sek.kepalaSekolah || '') || '.........................';
     const sigBlock = isSts
       ? '<footer class="r-sampel-ttd two-col">'
-        + '<div class="r-sampel-ttd-col"><div><br>Orang Tua Murid,</div><div style="margin-top:46px">. . . . . . . . . . . . . . . . . . . . .</div></div>'
+        + '<div class="r-sampel-ttd-col"><div><br>Orang Tua Murid,</div><div style="margin-top:48px">. . . . . . . . . . . . . . . . . . . . .</div></div>'
         + '<div class="r-sampel-ttd-col"><div>' + esc(kota) + ', ' + esc(tgl) + '<br>Wali kelas,</div>'
-        + '<div style="margin-top:46px"><span class="r-sampel-ttd-name r-sig-name">' + esc(d.waliKelas || '') + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
+        + '<div style="margin-top:48px"><span class="r-sampel-ttd-name r-sig-name">' + esc(waliNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
         + '</footer>'
       : '<footer class="r-sampel-ttd">'
-        + '<div class="r-sampel-ttd-col"><div><br>Orang Tua Murid,</div><div style="margin-top:46px">. . . . . . . . . . . . . . . . . . . . .</div></div>'
+        + '<div class="r-sampel-ttd-col"><div><br>Orang Tua Murid,</div><div style="margin-top:48px">. . . . . . . . . . . . . . . . . . . . .</div></div>'
         + '<div class="r-sampel-ttd-col"><div><br>Kepala Sekolah,</div>'
-        + '<div style="margin-top:46px"><span class="r-sampel-ttd-name r-sig-name">' + esc(sek.kepalaSekolah || '.........................') + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span>'
-        + (nipTxt ? '<div style="font-size:8pt" class="r-sig-name">' + esc(/^(NIP|NIY)/i.test(nipTxt) ? nipTxt : 'NIP. ' + nipTxt) + '</div>' : '')
+        + '<div style="margin-top:48px"><span class="r-sampel-ttd-name r-sig-name">' + esc(kepsekNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span>'
+        + (nipTxt ? '<div style="font-size:8.5pt" class="r-sig-name">' + esc(/^(NIP|NIY)/i.test(nipTxt) ? nipTxt : 'NIP. ' + nipTxt) + '</div>' : '')
         + '</div></div>'
         + '<div class="r-sampel-ttd-col"><div>' + esc(kota) + ', ' + esc(tgl) + '<br>Wali kelas,</div>'
-        + '<div style="margin-top:46px"><span class="r-sampel-ttd-name r-sig-name">' + esc(d.waliKelas || '') + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
+        + '<div style="margin-top:48px"><span class="r-sampel-ttd-name r-sig-name">' + esc(waliNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
         + '</footer>';
 
     return '<article class="r-print-sheet">'
@@ -5689,10 +5731,21 @@
       }
     }
 
+    const kokVisible = (d.sekolah && d.sekolah.enableKokurikuler !== undefined)
+      ? (d.sekolah.enableKokurikuler !== 'false')
+      : isKokurikulerEnabled();
+    const thKok = $('#induk-th-kok');
+    if (thKok) thKok.classList.toggle('hidden', !kokVisible);
+    const histTitle = $('#induk-hist-title');
+    if (histTitle) {
+      histTitle.textContent = kokVisible
+        ? 'Riwayat Kelas, Kokurikuler, Ekstrakurikuler, Keputusan & Refleksi'
+        : 'Riwayat Kelas, Ekstrakurikuler, Keputusan & Refleksi';
+    }
     const histBody = $('#induk-hist-body');
     if (histBody) {
       if (!periods.length) {
-        histBody.innerHTML = '<tr><td colspan="6" class="empty-state">Belum ada riwayat periode.</td></tr>';
+        histBody.innerHTML = '<tr><td colspan="' + (kokVisible ? 6 : 5) + '" class="empty-state">Belum ada riwayat periode.</td></tr>';
       } else {
         histBody.innerHTML = periods.map(p => {
           const abs = p.absensi || { s: 0, i: 0, a: 0 };
@@ -5706,7 +5759,7 @@
             + '<td class="center font-semibold">' + esc(p.kelas) + '</td>'
             + '<td class="center mono">' + esc(abs.s) + ' / ' + esc(abs.i) + ' / ' + esc(abs.a) + '</td>'
             + '<td class="text-xs">' + esc(eks) + '</td>'
-            + '<td class="text-xs">' + esc(kok) + '</td>'
+            + (kokVisible ? '<td class="text-xs">' + esc(kok) + '</td>' : '')
             + '<td class="text-xs font-semibold">' + esc(kep) + ref + '</td></tr>';
         }).join('');
       }
@@ -5715,6 +5768,7 @@
   }
   function buildBukuIndukSheetHtml(d) {
     const sek = d.sekolah || {};
+    const kokVisible = sek.enableKokurikuler !== undefined ? (sek.enableKokurikuler !== 'false') : isKokurikulerEnabled();
     const s = d.siswa || {};
     const periods = d.periods || [];
     const kota = sek.kotaTerbit || 'Sidoarjo';
@@ -5741,11 +5795,13 @@
       const kok = (p.kokurikuler || []).map(k => k.tema || k.judul).join(', ') || '-';
       histRows += '<tr><td>' + esc(p.semester + ' ' + p.tahunAjaran) + '</td><td class="r-tc">' + esc(p.kelas) + '</td>'
         + '<td class="r-tc mono">' + esc(abs.s + ' / ' + abs.i + ' / ' + abs.a) + '</td>'
-        + '<td>' + esc(eks) + '</td><td>' + esc(kok) + '</td><td class="r-tc r-tb">' + esc((p.catatanWali && p.catatanWali.keputusan) || '-') + '</td></tr>';
+        + '<td>' + esc(eks) + '</td>'
+        + (kokVisible ? '<td>' + esc(kok) + '</td>' : '')
+        + '<td class="r-tc r-tb">' + esc((p.catatanWali && p.catatanWali.keputusan) || '-') + '</td></tr>';
     });
 
     return '<article class="r-print-sheet">'
-      + buildPrintKopHtml(sek, 'Lembar Buku Induk Peserta Didik', 'Rekam Akademik, Kokurikuler & Kehadiran Lintas Semester')
+      + buildPrintKopHtml(sek, 'Lembar Buku Induk Peserta Didik', kokVisible ? 'Rekam Akademik, Kokurikuler & Kehadiran Lintas Semester' : 'Rekam Akademik & Kehadiran Lintas Semester')
       + '<div class="r-print-sec">I. Identitas Peserta Didik</div>'
       + '<div class="r-print-meta">'
       + '<table><tr><td class="lbl">Nama Lengkap</td><td class="sep">:</td><td class="val">' + esc(s.nama || '') + '</td></tr>'
@@ -5755,8 +5811,8 @@
       + '</div>'
       + '<div class="r-print-sec">II. Rekapitulasi Nilai Rapor Intrakurikuler Per Semester</div>'
       + '<table class="r-print-table"><thead>' + matHead + '</thead><tbody>' + matBody + '</tbody></table>'
-      + '<div class="r-print-sec">III. Riwayat Kehadiran, Ekstrakurikuler &amp; Kokurikuler Per Semester</div>'
-      + '<table class="r-print-table"><thead><tr><th>Semester / Tahun</th><th>Kelas</th><th>S / I / A</th><th>Ekstrakurikuler</th><th>Kokurikuler</th><th>Keputusan</th></tr></thead><tbody>' + (histRows || '<tr><td colspan="6" class="r-tc">-</td></tr>') + '</tbody></table>'
+      + '<div class="r-print-sec">' + (kokVisible ? 'III. Riwayat Kehadiran, Ekstrakurikuler &amp; Kokurikuler Per Semester' : 'III. Riwayat Kehadiran &amp; Ekstrakurikuler Per Semester') + '</div>'
+      + '<table class="r-print-table"><thead><tr><th>Semester / Tahun</th><th>Kelas</th><th>S / I / A</th><th>Ekstrakurikuler</th>' + (kokVisible ? '<th>Kokurikuler</th>' : '') + '<th>Keputusan</th></tr></thead><tbody>' + (histRows || '<tr><td colspan="' + (kokVisible ? 6 : 5) + '" class="r-tc">-</td></tr>') + '</tbody></table>'
       + '<footer class="r-print-ttd two-col" style="margin-top:18px"><div></div><div><div>' + esc(kota) + ', ' + esc(tgl) + '<br>Kepala ' + esc(sek.namaSekolah || 'Sekolah') + '</div>'
       + '<div class="r-print-ttd-space"></div><div class="r-print-ttd-line"><span class="r-sig-name">' + esc(sek.kepalaSekolah || '.........................') + '</span><span class="r-sig-dot">.........................................</span></div>'
       + (sek.nipKepala ? '<div class="r-print-ttd-nip r-sig-name">' + esc(sek.nipKepala) + '</div>' : '')
@@ -5834,12 +5890,15 @@
       ...periods.map((_, i) => (m.nilaiPerPeriode[i] ?? '-')),
       m.rataRata ?? '-'
     ]);
-    const hHeader = ['Periode', 'Semester', 'Tahun Ajaran', 'Kelas', 'Sakit', 'Izin', 'Alpha', 'Ekstrakurikuler', 'Kokurikuler', 'Keputusan', 'Refleksi Siswa'];
+    const kokVisible = (d.sekolah && d.sekolah.enableKokurikuler !== undefined)
+      ? (d.sekolah.enableKokurikuler !== 'false')
+      : isKokurikulerEnabled();
+    const hHeader = ['Periode', 'Semester', 'Tahun Ajaran', 'Kelas', 'Sakit', 'Izin', 'Alpha', 'Ekstrakurikuler', ...(kokVisible ? ['Kokurikuler'] : []), 'Keputusan', 'Refleksi Siswa'];
     const hRows = periods.map(p => [
       p.label, p.semester, p.tahunAjaran, p.kelas,
       p.absensi?.s ?? 0, p.absensi?.i ?? 0, p.absensi?.a ?? 0,
       (p.ekstrakurikuler || []).map(e => e.nama + ' (' + e.nilai + ')').join('; '),
-      (p.kokurikuler || []).map(k => k.judul + ': ' + (k.ringkasanDimensi || '')).join('; '),
+      ...(kokVisible ? [(p.kokurikuler || []).map(k => k.judul + ': ' + (k.ringkasanDimensi || '')).join('; ')] : []),
       p.catatanWali?.keputusan || '',
       p.refleksi ? (p.refleksi.targetBerikutnya || p.refleksi.halDikuasai || p.refleksi.pesanSiswa || '') : ''
     ]);
@@ -6304,7 +6363,7 @@
           entries.push({ item, jenis: 'STS', text: item.capaian, kaidah: analyzeCapaianKaidah(item.capaian) });
         }
         if (item.capaianSas && String(item.capaianSas).trim()) {
-          entries.push({ item, jenis: 'SAS', text: item.capaianSas, kaidah: analyzeCapaianKaidah(item.capaianSas) });
+          entries.push({ item, jenis: 'SAS', text: item.capaianSas, kaidah: analyzeCapaianKaidah(item.capaianSas, 30) });
         }
       });
       const flagged = entries.filter(x => !x.kaidah.ok);

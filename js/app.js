@@ -209,7 +209,7 @@
     'cap-tab-sts': 'c-sts-pane', 'cap-tab-sas': 'c-sas-pane',
     'nilai-doc-sts': 'view-manual', 'nilai-doc-sas': 'view-manual',
     'abs-tab-sia': 'view-abs-sia', 'abs-tab-catatan': 'view-abs-catatan',
-    'kok-tab-kegiatan': 'view-kok-kegiatan', 'kok-tab-nilai': 'view-kok-nilai',
+    'kok-tab-kegiatan': 'view-kok-kegiatan', 'kok-tab-nilai': 'view-kok-nilai', 'kok-tab-narasi': 'view-kok-narasi',
     'rapor-tab-active': 'p-cetak', 'rapor-tab-archive': 'p-arsip', 'rapor-tab-portal': 'p-portal-mgr',
     'mon-tab-leger': 'view-mon-leger', 'mon-tab-capaian': 'view-mon-capaian', 'mon-tab-kaidah': 'view-mon-kaidah',
     'siswa-tab-list': 'view-siswa-list', 'siswa-tab-form': 'view-siswa-form',
@@ -1221,6 +1221,11 @@
         $('#ak-btn-flag')?.classList.toggle('hidden', temp);
       }
       if (id === 'bw-mode') updateWeightPreviewUi();
+      if (id === 'k-narasi-program' || id === 'k-narasi-preview-level') {
+        if (id === 'k-narasi-program') renderKokurikulerNarasiEditor();
+        const prevBox = $('#k-narasi-preview');
+        if (prevBox) prevBox.textContent = 'Klik Perbarui Pratinjau untuk melihat paragraf terbaru.';
+      }
       if (id === 'pl-kelas') {
         // Isi pilihan mapel sesuai kelas terpilih (data dari getAssignmentList).
         const list = (window.__PLOT_MAPEL && window.__PLOT_MAPEL[e.target.value]) || [];
@@ -1339,8 +1344,8 @@
       if (capTab) switchCapaianTab(capTab.id === 'cap-tab-sas' ? 'sas' : 'sts');
       const nilaiDocTab = e.target.closest('#nilai-doc-sts, #nilai-doc-sas');
       if (nilaiDocTab) switchNilaiDocTab(nilaiDocTab.id === 'nilai-doc-sas' ? 'sas' : 'sts');
-      const kokTab = e.target.closest('#kok-tab-kegiatan, #kok-tab-nilai');
-      if (kokTab) switchKokTab(kokTab.id === 'kok-tab-nilai' ? 'nilai' : 'kegiatan');
+      const kokTab = e.target.closest('#kok-tab-kegiatan, #kok-tab-nilai, #kok-tab-narasi');
+      if (kokTab) switchKokTab(kokTab.id === 'kok-tab-nilai' ? 'nilai' : kokTab.id === 'kok-tab-narasi' ? 'narasi' : 'kegiatan');
       const monTab = e.target.closest('#mon-tab-leger, #mon-tab-capaian, #mon-tab-kaidah');
       if (monTab) switchMonTab(monTab.id === 'mon-tab-capaian' ? 'capaian' : monTab.id === 'mon-tab-kaidah' ? 'kaidah' : 'leger');
       const siswaTab = e.target.closest('#siswa-tab-list, #siswa-tab-form, #siswa-tab-promo, #siswa-tab-portal');
@@ -1393,7 +1398,9 @@
       saveAbsen, saveCatatanWali, saveEkstra, addEkstraEntry, removeEkstraEntry, loadStatus,
       downloadTahfidzTemplate, uploadTahfidzExcel, saveTahfidz,
       resetKokurikulerForm, saveKokurikulerKegiatan, selectKokurikulerAct, editKokurikulerAct, deleteKokurikulerAct,
+      applyKokurikulerPreset, selectAllKokClasses, clearKokClasses,
       applyKokurikulerBshAll, generateKokurikulerDescAll, exportKokurikulerExcel, uploadKokurikulerExcel, saveKokurikulerNilai,
+      saveKokurikulerNarasi, loadKokurikulerNarasi, resetKokurikulerNarasi, previewKokurikulerNarasi, insertKokNarasiAspek,
       previewRapor, doPrint, bulkPrint, printHtmlRapor, bulkPrintHtmlRapor, triggerNativePrint, closeHtmlPrintModal,
       loadStudentJourney, printBukuIndukHtml, printTranskripHtml, exportStudentJourneyExcel,
       loadWaliPortalLinks, ensureWaliPortalLinks, exportWaliPortalExcel,
@@ -1427,7 +1434,7 @@
   const ROLE_UI_META = {
     'Guru Mapel': { icon: 'fa-chalkboard-teacher', desc: 'Input nilai UH/STS/SAS & deskripsi capaian mata pelajaran' },
     'Wali Kelas': { icon: 'fa-user-tie', desc: 'Absensi, ekstra, kokurikuler, tahfidz, cetak rapor & portal' },
-    'Waka Kesiswaan': { icon: 'fa-user-check', desc: 'Pantau baca absensi, ekstra, kokurikuler, tahfidz & buku induk' },
+    'Waka Kesiswaan': { icon: 'fa-user-check', desc: 'Kelola jenis & deskripsi ekstra; pantau absensi, kokurikuler, tahfidz & buku induk' },
     'Waka Kurikulum': { icon: 'fa-chart-pie', desc: 'Pantau kelengkapan nilai, capaian, leger & progres kurikulum' },
     'Operator': { icon: 'fa-cogs', desc: 'Kelola siswa, akun, penugasan, sekolah & periode aktif' },
     'Admin': { icon: 'fa-shield-alt', desc: 'Akses penuh seluruh fitur & pengaturan sistem' }
@@ -1631,12 +1638,37 @@
       return ['p-capaian', 'p-nilai', 'p-absen', 'p-ekstra', 'p-tahfidz', 'p-kokurikuler'].includes(pageId);
     }
     if (pageId === 'p-tahfidz') return u.role !== 'Wali Kelas';
+    if (pageId === 'p-kokurikuler') return u.role !== 'Waka Kurikulum' && u.role !== 'Wali Kelas';
     return false;
   }
+  function isKokWaka() { return !!(USER && USER.role === 'Waka Kurikulum'); }
+  function isKokWalas() { return !!(USER && USER.role === 'Wali Kelas'); }
   function applyPageReadOnlyUi(pageId) {
     const el = document.getElementById(pageId);
     const ro = isPageReadOnly(pageId, USER);
     if (el) el.classList.toggle('page-readonly', ro);
+    if (pageId === 'p-kokurikuler' && el) {
+      el.classList.toggle('is-waka-kurikulum', isKokWaka());
+      el.classList.toggle('is-kok-walas', isKokWalas());
+      const kNotice = $('#k-role-notice');
+      if (kNotice) {
+        if (isKokWaka()) {
+          kNotice.textContent = 'Peran Waka Kurikulum: pilih program kokurikuler dan tetapkan ke kelas sasaran (Tab 1), lalu susun kalimat rapor per tahap pada Tab 3. Pengisian nilai siswa dilakukan oleh Wali Kelas pada Tab 2.';
+          kNotice.classList.remove('hidden');
+        } else if (isKokWalas()) {
+          kNotice.textContent = 'Peran Wali Kelas: program kokurikuler kelas Anda ditetapkan oleh Waka Kurikulum. Pilih kegiatan lalu isi tahapan pencapaian beserta deskripsi siswa di Tab 2 — teks rapor tersusun otomatis dari nilai dimensi.';
+          kNotice.classList.remove('hidden');
+        } else if (USER && (USER.role === 'Admin' || USER.role === 'Waka Kesiswaan')) {
+          kNotice.textContent = 'Mode Pantau / Baca Saja: program dan kalimat rapor kokurikuler dikelola oleh Waka Kurikulum, nilai siswa diisi oleh Wali Kelas.';
+          kNotice.classList.remove('hidden');
+        } else {
+          kNotice.classList.add('hidden');
+        }
+      }
+      if (isKokWalas() && USER && USER.waliKelasOf && $('#k-kelas')) {
+        $('#k-kelas').value = USER.waliKelasOf;
+      }
+    }
     if (pageId === 'p-capaian') {
       const box = $('#c-ro-notice');
       if (box) {
@@ -1665,8 +1697,8 @@
     if (pageId === 'p-ekstra') {
       const box = $('#e-ro-notice');
       if (box) {
-        if (USER && USER.role === 'Admin') {
-          box.textContent = 'Mode Baca Saja untuk Penilaian Siswa (Admin): Jenis & deskripsi standar diatur di atas; pemilihan ekstra & nilai anak diisi oleh Wali Kelas.';
+        if (USER && (USER.role === 'Admin' || USER.role === 'Waka Kesiswaan')) {
+          box.textContent = 'Mode Kelola Jenis Ekstra (' + USER.role + '): Jenis & deskripsi standar diatur di atas; pemilihan ekstra & nilai anak diisi oleh Wali Kelas.';
           box.classList.remove('hidden');
         } else if (ro) {
           box.textContent = 'Mode Baca Saja: Daftar ekstrakurikuler siswa hanya dapat dilihat.';
@@ -2017,8 +2049,8 @@
       ['p-induk','fas fa-book-open','Buku Induk & Transkrip']
     ],
     'Waka Kurikulum': [
-      ['p-dashboard','fas fa-home','Dashboard'], ['p-status','fas fa-chart-line','Status Nilai'],
-      ['p-monitor','fas fa-chart-pie','Pantau Kelengkapan'],
+      ['p-dashboard','fas fa-home','Dashboard'], ['p-kokurikuler','fas fa-compass','Kokurikuler'],
+      ['p-status','fas fa-chart-line','Status Nilai'], ['p-monitor','fas fa-chart-pie','Pantau Kelengkapan'],
       ['p-induk','fas fa-book-open','Buku Induk & Transkrip']
     ]
   };
@@ -2200,17 +2232,21 @@
     if (id === 'p-monitor') { switchMonTab(activeMonTab, true); loadCapaianTracking(); loadMonitoring(); }
   }
   function switchKokTab(tab, silent) {
-    activeKokTab = tab === 'nilai' ? 'nilai' : 'kegiatan';
+    activeKokTab = (tab === 'nilai' || tab === 'narasi') ? tab : 'kegiatan';
     const isNilai = activeKokTab === 'nilai';
-    $('#view-kok-kegiatan')?.classList.toggle('hidden', isNilai);
+    const isNarasi = activeKokTab === 'narasi';
+    $('#view-kok-kegiatan')?.classList.toggle('hidden', isNilai || isNarasi);
     $('#view-kok-nilai')?.classList.toggle('hidden', !isNilai);
-    $('#kok-tab-kegiatan')?.setAttribute('aria-selected', String(!isNilai));
+    $('#view-kok-narasi')?.classList.toggle('hidden', !isNarasi);
+    $('#kok-tab-kegiatan')?.setAttribute('aria-selected', String(activeKokTab === 'kegiatan'));
     $('#kok-tab-nilai')?.setAttribute('aria-selected', String(isNilai));
+    $('#kok-tab-narasi')?.setAttribute('aria-selected', String(isNarasi));
     scheduleTabSync();
     if (!silent && isNilai) {
       renderKokurikulerScoreTable();
       applyReadOnlyContainer('#k-table');
     }
+    if (!silent && isNarasi) renderKokurikulerNarasiForm();
   }
   function switchMonTab(tab, silent) {
     activeMonTab = (tab === 'capaian' || tab === 'kaidah') ? tab : 'leger';
@@ -4192,9 +4228,9 @@
   async function loadEkstra() {
     const admBox = $('#e-admin-master-box');
     if (admBox) {
-      const isAdm = !!(USER && USER.role === 'Admin');
-      admBox.classList.toggle('hidden', !isAdm);
-      if (isAdm) renderEkstraAdminTable();
+      const canManageMaster = !!(USER && (USER.role === 'Admin' || USER.role === 'Waka Kesiswaan'));
+      admBox.classList.toggle('hidden', !canManageMaster);
+      if (canManageMaster) renderEkstraAdminTable();
     }
     const kelas = $('#e-kelas').value, semester = $('#e-sem').value, tahunAjaran = $('#e-thn').value;
     if (!kelas) return;
@@ -4205,7 +4241,7 @@
       ]);
       const byNis = {};
       (saved || []).forEach(x => { byNis[x.nis] = x.items || []; });
-      let html = '<table class="data-table" style="min-width:760px"><thead><tr><th style="width:190px">Nama Siswa</th><th>Kegiatan Ekstrakurikuler, Nilai &amp; Deskripsi Standar (Admin)</th></tr></thead><tbody>';
+      let html = '<table class="data-table" style="min-width:760px"><thead><tr><th style="width:190px">Nama Siswa</th><th>Kegiatan Ekstrakurikuler, Nilai &amp; Deskripsi Standar (Waka Kesiswaan / Admin)</th></tr></thead><tbody>';
       data.forEach(r => {
         const items = byNis[r.nis] && byNis[r.nis].length ? byNis[r.nis] : [null];
         r.__items = items;
@@ -4454,16 +4490,183 @@
 
   // -------------------- Fase 3: Kokurikuler & 8 Dimensi Profil Lulusan (Wali Kelas)
   const DIMENSI_PROFIL_DEFAULT = [
-    { kode: 'keimanan', nama: 'Keimanan dan Ketakwaan terhadap Tuhan YME', singkat: 'Keimanan & Ketakwaan' },
-    { kode: 'kewargaan', nama: 'Kewargaan', singkat: 'Kewargaan' },
-    { kode: 'penalaran', nama: 'Penalaran Kritis', singkat: 'Penalaran Kritis' },
-    { kode: 'kreativitas', nama: 'Kreativitas', singkat: 'Kreativitas' },
-    { kode: 'kolaborasi', nama: 'Kolaborasi', singkat: 'Kolaborasi' },
-    { kode: 'kemandirian', nama: 'Kemandirian', singkat: 'Kemandirian' },
-    { kode: 'kesehatan', nama: 'Kesehatan', singkat: 'Kesehatan' },
-    { kode: 'komunikasi', nama: 'Komunikasi', singkat: 'Komunikasi' }
+    { kode: 'keimanan', nama: 'Keimanan dan Ketakwaan terhadap Tuhan YME', singkat: 'Keimanan & Ketakwaan', aspek: 'keimanan dan ketakwaan kepada Tuhan YME' },
+    { kode: 'kewargaan', nama: 'Kewargaan', singkat: 'Kewargaan', aspek: 'kewargaan' },
+    { kode: 'penalaran', nama: 'Penalaran Kritis', singkat: 'Penalaran Kritis', aspek: 'penalaran kritis' },
+    { kode: 'kreativitas', nama: 'Kreativitas', singkat: 'Kreativitas', aspek: 'kreativitas' },
+    { kode: 'kolaborasi', nama: 'Kolaborasi', singkat: 'Kolaborasi', aspek: 'kolaborasi' },
+    { kode: 'kemandirian', nama: 'Kemandirian', singkat: 'Kemandirian', aspek: 'kemandirian' },
+    { kode: 'kesehatan', nama: 'Kesehatan', singkat: 'Kesehatan', aspek: 'kesehatan' },
+    { kode: 'komunikasi', nama: 'Komunikasi', singkat: 'Komunikasi', aspek: 'komunikasi' }
   ];
-  const KOKURIKULER_SCALES = ['BB', 'MB', 'BSH', 'SB'];
+  const KOKURIKULER_SCALE_PROFILES_CLIENT = {
+    KEMENDIKDASMEN: [
+      { kode: 'L1', nama: 'Mulai Berkembang' },
+      { kode: 'L2', nama: 'Berkembang' },
+      { kode: 'L3', nama: 'Cakap (Standar SMP)' },
+      { kode: 'L4', nama: 'Mahir' }
+    ],
+    PREDIKAT: [
+      { kode: 'L1', nama: 'Belum Berkembang' },
+      { kode: 'L2', nama: 'Mulai Berkembang' },
+      { kode: 'L3', nama: 'Berkembang Sesuai Harapan' },
+      { kode: 'L4', nama: 'Sudah Berkembang' }
+    ]
+  };
+  const KOKURIKULER_SCALES = KOKURIKULER_SCALE_PROFILES_CLIENT.KEMENDIKDASMEN.map(s => s.nama);
+  // 4 tahap capaian disimpan sebagai kode level L1..L4, bukan nama. Dengan
+  // begitu Admin bisa mengganti profil penamaan (Kemendikdasmen ↔ Predikat)
+  // di Pengaturan tanpa mengubah arti nilai yang sudah tersimpan.
+  const KOKURIKULER_LEVELS = ['L1', 'L2', 'L3', 'L4'];
+  const KOKURIKULER_NARASI_DEFAULT = {
+    L4: {
+      narasi: 'menunjukkan penguasaan dan keteladanan yang sangat baik pada aspek {{aspek}} melalui pembiasaan yang konsisten serta mampu menjadi teladan bagi teman sebaya',
+      penutup: 'pertahankan konsistensi capaian tersebut sebagai inspirasi bagi teman sebaya dan terus kembangkan potensi yang sudah tampak menonjol',
+      awalan: '',
+      sambung: ', serta '
+    },
+    L3: {
+      narasi: 'mampu menerapkan aspek {{aspek}} secara konsisten dalam setiap aktivitas kegiatan',
+      penutup: 'terus menjaga konsistensi capaian tersebut',
+      awalan: 'Ke depan, murid diharapkan dapat ',
+      sambung: ' serta '
+    },
+    L2: {
+      narasi: 'mulai membiasakan diri pada aspek {{aspek}} dan masih memerlukan penguatan melalui pendampingan guru',
+      penutup: 'lebih mandiri dan lebih percaya diri dalam mengikuti kegiatan',
+      awalan: 'Ke depan, murid perlu terus didampingi agar ',
+      sambung: ' serta '
+    },
+    L1: {
+      narasi: 'masih memerlukan bimbingan intensif pada aspek {{aspek}} terutama dalam membangun kebiasaan dan kedisiplinan diri',
+      penutup: 'terbiasa berpartisipasi aktif dalam kegiatan',
+      awalan: 'Ke depan, murid perlu mendapatkan pendampingan rutin dari guru dan orang tua agar ',
+      sambung: ' serta '
+    }
+  };
+  function kokurikulerActiveScaleOptions(settingsOverride) {
+    if (!settingsOverride && KOKURIKULER_CACHE && Array.isArray(KOKURIKULER_CACHE.skalaOptions) && KOKURIKULER_CACHE.skalaOptions.length) {
+      return KOKURIKULER_CACHE.skalaOptions;
+    }
+    const sek = settingsOverride || (DATA && DATA.settings) || {};
+    const key = String(sek.skalaKokurikuler || '').trim().toUpperCase() === 'PREDIKAT' ? 'PREDIKAT' : 'KEMENDIKDASMEN';
+    return KOKURIKULER_SCALE_PROFILES_CLIENT[key];
+  }
+  function normalizeKokurikulerScaleClient(raw, settingsOverride) {
+    const s = String(raw === undefined || raw === null ? '' : raw).trim();
+    if (!s) return '';
+    const up = s.toUpperCase();
+    if (/^L[1-4]$/.test(up)) return up;
+    // Nama profil aktif dicocokkan lebih dulu: di profil Predikat "Mulai
+    // Berkembang" berarti L2, bukan L1 seperti di profil Kemendikdasmen.
+    const opts = kokurikulerActiveScaleOptions(settingsOverride);
+    const hit = opts.find(o => String(o.nama || '').toUpperCase() === up);
+    if (hit) return normalizeKokurikulerScaleClient(hit.kode, settingsOverride);
+    if (up === 'BB' || up === 'BELUM BERKEMBANG' || up === 'MULAI BERKEMBANG') return 'L1';
+    if (up === 'MB' || up === 'BERKEMBANG') return 'L2';
+    if (up === 'BSH' || up === 'CAKAP' || up === 'CAKAP (STANDAR SMP)' || up === 'BERKEMBANG SESUAI HARAPAN') return 'L3';
+    if (up === 'SB' || up === 'MAHIR' || up === 'SANGAT BERKEMBANG' || up === 'SUDAH BERKEMBANG') return 'L4';
+    return '';
+  }
+  /** Label tampilan sebuah level sesuai profil skala aktif dari server. */
+  function kokurikulerScaleLabelClient(level, settingsOverride) {
+    const opts = kokurikulerActiveScaleOptions(settingsOverride);
+    const found = opts.find(o => o.kode === level || normalizeKokurikulerScaleClient(o.kode, settingsOverride) === level);
+    if (found) return found.nama;
+    const idx = KOKURIKULER_LEVELS.indexOf(level);
+    return idx >= 0 ? (KOKURIKULER_SCALES[idx] || level) : level;
+  }
+  function kokurikulerJoinListClient(list) {
+    const arr = (list || []).filter(x => !!x);
+    if (!arr.length) return '';
+    if (arr.length === 1) return arr[0];
+    return arr.slice(0, -1).join(', ') + ', dan ' + arr[arr.length - 1];
+  }
+  /** Kecilkan huruf awal saja — singkatan seperti "Tuhan YME" harus tetap kapital. */
+  function kokurikulerLowerFirstClient(text) {
+    const s = String(text === undefined || text === null ? '' : text);
+    return s ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+  }
+  /** Predikat satu kegiatan = modus nilai dimensi; seri → tahap tertinggi. */
+  function kokurikulerPredikatLevelClient(dimensiNilai, dimensiTarget) {
+    const dn = dimensiNilai || {};
+    const keys = (dimensiTarget && dimensiTarget.length ? dimensiTarget : Object.keys(dn)).filter(k => !!dn[k]);
+    if (!keys.length) return '';
+    const counts = {};
+    keys.forEach(k => { counts[dn[k]] = (counts[dn[k]] || 0) + 1; });
+    let best = '', bestN = 0;
+    KOKURIKULER_LEVELS.forEach(lv => {
+      const n = counts[lv] || 0;
+      if (!n) return;
+      if (n > bestN || (n === bestN && lv > best)) { best = lv; bestN = n; }
+    });
+    return best;
+  }
+  function expandKokurikulerNarasiClient(template, ctx) {
+    return String(template || '')
+      .replace(/\{\{aspek\}\}/gi, ctx.aspek || 'aspek yang dinilai')
+      .replace(/\{\{tema\}\}/gi, ctx.tema || '')
+      .replace(/\{\{tujuan\}\}/gi, ctx.tujuan || '')
+      .replace(/\{\{judul\}\}/gi, ctx.judul || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  /**
+   * Susun paragraf rapor dari satu/lebih kegiatan — cermin dari
+   * buildKokurikulerNarrative_ di Code.gs, supaya tombol "Susun Deskripsi"
+   * menghasilkan teks yang sama persis dengan yang tercetak di rapor.
+   */
+  function buildKokurikulerNarrativeClient(entries) {
+    const d = KOKURIKULER_CACHE || {};
+    // narasiTemplates = preset + suntingan sekolah, sudah digabung server.
+    // Memakai narasiBank saja akan melewatkan frasa bawaan preset sehingga
+    // deskripsi di UI berbeda dari yang tercetak di rapor.
+    const templates = d.narasiTemplates || {};
+    const dimMap = (d.dimensiList || DIMENSI_PROFIL_DEFAULT).reduce((m, x) => { m[x.kode] = x; return m; }, {});
+    const blocks = [], closings = [];
+    let closingMeta = null;
+    (entries || []).forEach(e => {
+      const dn = (e && e.dimensiNilai) || {};
+      const level = kokurikulerPredikatLevelClient(dn, e.dimensiTarget);
+      if (!level) return;
+      const dims = ((e.dimensiTarget && e.dimensiTarget.length ? e.dimensiTarget : Object.keys(dn)) || []).filter(k => !!dimMap[k]);
+      if (!dims.length) return;
+      const aspek = kokurikulerJoinListClient(dims.map(k => kokurikulerLowerFirstClient(dimMap[k].aspek || dimMap[k].nama)));
+      const key = String(e.judul || '').trim().toLowerCase();
+      const base = ((templates[key] && templates[key].templates) || {})[level] || {};
+      const def = KOKURIKULER_NARASI_DEFAULT[level];
+      const tpl = {
+        narasi: base.narasi || def.narasi,
+        penutup: base.penutup || def.penutup,
+        awalan: def.awalan || '',
+        sambung: def.sambung || ', serta '
+      };
+      const ctx = { aspek: aspek, tema: e.tema, tujuan: e.tujuan, judul: e.judul };
+      const body = expandKokurikulerNarasiClient(tpl.narasi, ctx).replace(/[.\s]+$/, '');
+      if (!body) return;
+      const closing = expandKokurikulerNarasiClient(tpl.penutup, ctx).replace(/[.\s]+$/, '');
+      const lead = blocks.length
+        ? 'Sementara pada kegiatan ' + e.judul + ', murid '
+        : 'Pada semester ini, dalam kegiatan ' + e.judul + ', murid ';
+      blocks.push(lead + body + '.');
+      if (closing) {
+        closings.push(closing);
+        if (!closingMeta) closingMeta = tpl;
+      }
+    });
+    if (!blocks.length) return '';
+    let out = blocks.join(' ');
+    if (closings.length) {
+      const meta = closingMeta || KOKURIKULER_NARASI_DEFAULT.L3;
+      const awalan = String(meta.awalan || '');
+      const sambung = String(meta.sambung || ', serta ');
+      const frags = awalan
+        ? closings.map(c => kokurikulerLowerFirstClient(c))
+        : closings.map((c, i) => i === 0 ? c.charAt(0).toUpperCase() + c.slice(1) : kokurikulerLowerFirstClient(c));
+      out += ' ' + awalan + frags.join(sambung) + '.';
+    }
+    return out;
+  }
 
   function renderKokurikulerDimCheckboxes(selected) {
     const grid = $('#k-dim-grid'); if (!grid) return;
@@ -4486,13 +4689,87 @@
       grid.appendChild(lbl);
     });
   }
+  function renderKokurikulerTargetClasses(preChecked) {
+    const grid = $('#k-target-classes-grid'); if (!grid) return;
+    const classes = (KOKURIKULER_CACHE && Array.isArray(KOKURIKULER_CACHE.allClasses) && KOKURIKULER_CACHE.allClasses.length)
+      ? KOKURIKULER_CACHE.allClasses
+      : ((DATA && DATA.kelas) || []);
+    const activeCls = $('#k-kelas')?.value || '';
+    const judulNow = ($('#k-judul')?.value || '').trim().toLowerCase();
+    const catEntry = ((KOKURIKULER_CACHE && KOKURIKULER_CACHE.katalogProgram) || []).find(p => p.key === judulNow);
+    const alreadySet = new Set((catEntry && catEntry.assignedClasses) || []);
+    const selectedSet = new Set(Array.isArray(preChecked) && preChecked.length ? preChecked : (activeCls ? [activeCls] : []));
+    grid.replaceChildren();
+    classes.forEach(cls => {
+      const lbl = document.createElement('label');
+      lbl.className = 'role-check-pill';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.className = 'k-target-cls-cb'; cb.value = cls;
+      cb.checked = selectedSet.has(cls);
+      const txt = document.createElement('span');
+      txt.textContent = cls + (alreadySet.has(cls) ? ' ✓' : '');
+      if (alreadySet.has(cls)) txt.title = 'Program ini sudah aktif di kelas ' + cls;
+      lbl.append(cb, txt);
+      grid.appendChild(lbl);
+    });
+  }
+  function renderKokurikulerCatalogSelect() {
+    const sel = $('#k-program-select'); if (!sel) return;
+    const list = (KOKURIKULER_CACHE && KOKURIKULER_CACHE.katalogProgram) || [];
+    const prev = sel.value;
+    sel.replaceChildren();
+    const def = document.createElement('option');
+    def.value = ''; def.textContent = list.length ? '-Pilih Program Kokurikuler Sekolah / Merdeka Belajar-' : '-Belum Ada Program Tersimpan-';
+    sel.appendChild(def);
+    list.forEach((p, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      const clsCount = (p.assignedClasses || []).length;
+      const srcTag = p.source === 'sekolah' ? ('Sekolah · ' + clsCount + ' kelas') : 'Panduan Kemendikdasmen 2025';
+      opt.textContent = p.judul + ' (' + srcTag + ')';
+      sel.appendChild(opt);
+    });
+    if (prev && list[Number(prev)]) sel.value = prev;
+  }
+  function applyKokurikulerPreset() {
+    if (!isKokWaka()) return;
+    const idxStr = $('#k-program-select')?.value;
+    const list = (KOKURIKULER_CACHE && KOKURIKULER_CACHE.katalogProgram) || [];
+    const item = idxStr !== '' ? list[Number(idxStr)] : null;
+    if (!item) return toast('Pilih program dari daftar terlebih dahulu.', false);
+    if ($('#k-edit-id')) $('#k-edit-id').value = '';
+    if ($('#k-judul')) $('#k-judul').value = item.judul || '';
+    if ($('#k-tema')) $('#k-tema').value = item.tema || '';
+    if ($('#k-tujuan')) $('#k-tujuan').value = item.tujuan || '';
+    if ($('#k-target-classes-wrap')) $('#k-target-classes-wrap').classList.remove('hidden');
+    if ($('#k-form-title')) $('#k-form-title').textContent = 'Tetapkan Program: ' + item.judul;
+    renderKokurikulerDimCheckboxes(item.dimensiTarget || []);
+    renderKokurikulerTargetClasses();
+    const hint = $('#k-program-status-hint');
+    if (hint) {
+      const assigned = item.assignedClasses || [];
+      hint.textContent = assigned.length
+        ? 'Sudah aktif di kelas: ' + assigned.join(', ') + '. Centang kelas lain untuk menerapkan program ini.'
+        : 'Program siap ditetapkan. Centang kelas yang mengikuti program ini lalu klik Simpan & Tetapkan Program.';
+    }
+  }
+  function selectAllKokClasses() {
+    $$('#k-target-classes-grid .k-target-cls-cb').forEach(cb => { cb.checked = true; });
+  }
+  function clearKokClasses() {
+    const activeCls = $('#k-kelas')?.value || '';
+    $$('#k-target-classes-grid .k-target-cls-cb').forEach(cb => { cb.checked = !!(activeCls && cb.value === activeCls); });
+  }
   function resetKokurikulerForm() {
     if ($('#k-edit-id')) $('#k-edit-id').value = '';
     if ($('#k-judul')) $('#k-judul').value = '';
     if ($('#k-tema')) $('#k-tema').value = '';
     if ($('#k-tujuan')) $('#k-tujuan').value = '';
-    if ($('#k-form-title')) $('#k-form-title').textContent = 'Tambah / Ubah Kegiatan Kokurikuler';
+    if ($('#k-program-select')) $('#k-program-select').value = '';
+    if ($('#k-target-classes-wrap')) $('#k-target-classes-wrap').classList.remove('hidden');
+    if ($('#k-form-title')) $('#k-form-title').textContent = 'Pilih / Programkan Kegiatan Kokurikuler';
     renderKokurikulerDimCheckboxes([]);
+    renderKokurikulerTargetClasses();
   }
   function renderKokurikulerActivityList() {
     const box = $('#k-act-list'); if (!box) return;
@@ -4510,7 +4787,9 @@
     if (!kegList.length) {
       const empty = document.createElement('div');
       empty.className = 'empty-state lg:col-span-2';
-      empty.textContent = 'Belum ada kegiatan kokurikuler untuk kelas dan periode ini. Tambahkan lewat form di bawah.';
+      empty.textContent = isKokWaka()
+        ? 'Belum ada program kokurikuler pada kelas ini. Pilih dari bank program di bawah untuk menetapkan ke kelas.'
+        : 'Belum ada program kokurikuler yang ditetapkan oleh Waka Kurikulum untuk kelas ini.';
       box.appendChild(empty);
       return;
     }
@@ -4549,10 +4828,10 @@
       pri.className = 'notion-btn notion-btn--primary';
       pri.dataset.action = 'selectKokurikulerAct'; pri.dataset.id = keg.id;
       const priIcon = document.createElement('i'); priIcon.className = 'fas fa-clipboard-check mr-1'; priIcon.setAttribute('aria-hidden', 'true');
-      pri.append(priIcon, document.createTextNode(isPageReadOnly('p-kokurikuler') ? 'Lihat Nilai' : 'Nilai Siswa'));
+      pri.append(priIcon, document.createTextNode(isKokWalas() ? 'Isi Nilai Siswa' : 'Lihat Nilai'));
       actions.appendChild(pri);
-      actions.appendChild(makeIconBtn({ className: 'notion-btn btn-icon-only ro-hide', icon: 'fa-pen', title: 'Ubah kegiatan ' + (keg.judul || ''), ariaLabel: 'Ubah kegiatan kokurikuler', action: 'editKokurikulerAct', dataset: { id: keg.id } }));
-      actions.appendChild(makeIconBtn({ className: 'notion-btn btn-icon-only btn-icon-danger ro-hide', icon: 'fa-trash-alt', title: 'Hapus kegiatan ' + (keg.judul || ''), ariaLabel: 'Hapus kegiatan kokurikuler', action: 'deleteKokurikulerAct', dataset: { id: keg.id } }));
+      actions.appendChild(makeIconBtn({ className: 'notion-btn btn-icon-only kok-waka-only', icon: 'fa-pen', title: 'Ubah kegiatan ' + (keg.judul || ''), ariaLabel: 'Ubah kegiatan kokurikuler', action: 'editKokurikulerAct', dataset: { id: keg.id } }));
+      actions.appendChild(makeIconBtn({ className: 'notion-btn btn-icon-only btn-icon-danger kok-waka-only', icon: 'fa-trash-alt', title: 'Hapus kegiatan ' + (keg.judul || ''), ariaLabel: 'Hapus kegiatan kokurikuler', action: 'deleteKokurikulerAct', dataset: { id: keg.id } }));
       card.appendChild(actions);
       box.appendChild(card);
     });
@@ -4567,7 +4846,7 @@
     const d = KOKURIKULER_CACHE;
     const keg = getActiveKokurikulerActivity();
     if (!d || !keg) {
-      tbl.innerHTML = '<div class="empty-state">Tambah dan pilih kegiatan kokurikuler terlebih dahulu untuk mengisi penilaian siswa.</div>';
+      tbl.innerHTML = '<div class="empty-state">' + (isKokWaka() ? 'Pilih atau tetapkan kegiatan kokurikuler terlebih dahulu pada Tab 1.' : 'Belum ada kegiatan kokurikuler yang diprogramkan oleh Waka Kurikulum pada kelas ini.') + '</div>';
       return;
     }
     const siswa = d.siswa || [];
@@ -4579,13 +4858,17 @@
     const dimMap = (d.dimensiList || DIMENSI_PROFIL_DEFAULT).reduce((m, x) => { m[x.kode] = x; return m; }, {});
     const valByNis = {};
     (d.nilai || []).filter(n => n.kegiatanId === keg.id).forEach(n => { valByNis[n.nis] = n; });
-    const scOpts = '<option value="">-</option>' + (d.skalaList || KOKURIKULER_SCALES).map(s => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join('');
+    // value = kode level (L1..L4) supaya arti nilai tidak bergeser saat profil
+    // penamaan diganti; label = nama tahap sesuai profil aktif.
+    const scOpts = Array.isArray(d.skalaOptions) && d.skalaOptions.length
+      ? '<option value="">-</option>' + d.skalaOptions.map(s => '<option value="' + esc(s.kode) + '">' + esc(s.nama) + '</option>').join('')
+      : '<option value="">-</option>' + KOKURIKULER_LEVELS.map((lv, i) => '<option value="' + lv + '">' + esc(KOKURIKULER_SCALES[i] || lv) + '</option>').join('');
 
-    let html = '<table class="data-table" style="min-width:' + (420 + dims.length * 115) + 'px"><thead><tr>'
+    let html = '<table class="data-table" style="min-width:' + (460 + dims.length * 145) + 'px"><thead><tr>'
       + '<th style="width:42px">No</th><th style="width:95px">NIS</th><th style="width:190px">Nama Siswa</th>';
     dims.forEach(dk => {
       const info = dimMap[dk];
-      html += '<th class="center" style="min-width:105px" title="' + esc(info ? info.nama : dk) + '">' + esc(info ? info.singkat : dk) + '</th>';
+      html += '<th class="center" style="min-width:138px" title="' + esc(info ? info.nama : dk) + '">' + esc(info ? info.singkat : dk) + '</th>';
     });
     html += '<th style="min-width:260px">Deskripsi Proses Kokurikuler</th></tr></thead><tbody>';
 
@@ -4602,16 +4885,34 @@
       const entry = valByNis[row.dataset.nis];
       if (!entry) return;
       row.querySelectorAll('.k-dim-val').forEach(sel => {
-        const v = (entry.dimensiNilai || {})[sel.dataset.dim];
+        const rawV = (entry.dimensiNilai || {})[sel.dataset.dim];
+        const v = normalizeKokurikulerScaleClient(rawV);
         if (v) sel.value = v;
       });
       const desc = row.querySelector('.k-desc');
       if (desc) desc.value = entry.deskripsi || '';
     });
-    safeMsg('k-score-status', siswa.length + ' siswa siap dinilai pada "' + keg.judul + '".', true);
-    applyReadOnlyContainer('#k-table');
+    const optList = Array.isArray(d.skalaOptions) && d.skalaOptions.length
+      ? d.skalaOptions
+      : KOKURIKULER_LEVELS.map((lv, i) => ({ kode: lv, nama: KOKURIKULER_SCALES[i] || lv }));
+    const hintEl = $('#k-skala-hint');
+    if (hintEl) {
+      hintEl.textContent = 'Skala ' + (d.skalaProfil === 'PREDIKAT' ? 'Predikat' : 'Kemendikdasmen 2025') + ': '
+        + optList.map(o => o.nama).join(' · ')
+        + (d.skalaProfil === 'PREDIKAT' ? '' : '');
+    }
+    // Label tombol ikut penamaan aktif: "Cakap" tidak bermakna di profil Predikat.
+    const bshBtn = $('#k-bsh-all-btn');
+    if (bshBtn) {
+      const std = kokurikulerScaleLabelClient('L3');
+      bshBtn.innerHTML = '<i class="fas fa-check-double mr-1" aria-hidden="true"></i> Terapkan ' + esc(std) + ' Kosong';
+      bshBtn.title = 'Isi semua sel dimensi yang masih kosong dengan ' + std;
+    }
+    safeMsg('k-score-status', siswa.length + ' siswa dimuat pada "' + keg.judul + '".', true);
+    const nilaiLocked = !isKokWalas();
+    $$('#k-table select, #k-table textarea, #k-table input').forEach(el => { el.disabled = nilaiLocked; });
     draftSetBaseline('kokurikuler');
-    draftOfferRestore('kokurikuler');
+    if (isKokWalas()) draftOfferRestore('kokurikuler');
   }
   async function loadKokurikuler(preferredActId) {
     const kelas = $('#k-kelas')?.value || '', semester = $('#k-sem')?.value || '', tahunAjaran = $('#k-thn')?.value || '';
@@ -4636,24 +4937,181 @@
         else if (kegs.length) sel.value = kegs[0].id;
       }
       if (!($('#k-dim-grid')?.children.length)) renderKokurikulerDimCheckboxes([]);
+      renderKokurikulerCatalogSelect();
+      renderKokurikulerTargetClasses();
       renderKokurikulerActivityList();
       renderKokurikulerScoreTable();
-      applyReadOnlyContainer('#k-table');
+      renderKokurikulerNarasiForm();
     } catch (e) {
       if (seq === kokurikulerSeq) safeMsg('k-act-status', e.message, false);
     }
+  }
+
+  // ---------- Tab 3: Bank Narasi Rapor ----------
+  /** Daftar program unik pada kelas+periode aktif (bank disimpan per judul). */
+  function kokurikulerNarasiPrograms() {
+    const d = KOKURIKULER_CACHE;
+    if (!d) return [];
+    const seen = new Set(), out = [];
+    (d.kegiatan || []).forEach(k => {
+      const key = String(k.judul || '').trim().toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push({ key: key, judul: k.judul, tema: k.tema, tujuan: k.tujuan, dimensiTarget: k.dimensiTarget });
+    });
+    return out;
+  }
+  function currentKokurikulerNarasiProgram() {
+    const list = kokurikulerNarasiPrograms();
+    const key = $('#k-narasi-program')?.value || '';
+    return list.find(p => p.key === key) || null;
+  }
+  function renderKokurikulerNarasiForm() {
+    const sel = $('#k-narasi-program');
+    if (!sel) return;
+    const list = kokurikulerNarasiPrograms();
+    const prev = sel.value;
+    sel.replaceChildren();
+    const def = document.createElement('option');
+    def.value = '';
+    def.textContent = list.length ? '-Pilih Program Kokurikuler-' : '-Belum Ada Program pada Kelas Ini-';
+    sel.appendChild(def);
+    list.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.key;
+      opt.textContent = p.judul;
+      sel.appendChild(opt);
+    });
+    if (prev && list.some(p => p.key === prev)) sel.value = prev;
+    else if (list.length) sel.value = list[0].key;
+    const lvSel = $('#k-narasi-preview-level');
+    if (lvSel) {
+      const opts = Array.isArray((KOKURIKULER_CACHE || {}).skalaOptions) && KOKURIKULER_CACHE.skalaOptions.length
+        ? KOKURIKULER_CACHE.skalaOptions
+        : KOKURIKULER_LEVELS.map((lv, i) => ({ kode: lv, nama: KOKURIKULER_SCALES[i] || lv }));
+      const prevLv = lvSel.value;
+      lvSel.replaceChildren();
+      opts.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.kode;
+        opt.textContent = 'Tahap: ' + o.nama;
+        lvSel.appendChild(opt);
+      });
+      lvSel.value = prevLv || 'L4';
+    }
+    renderKokurikulerNarasiEditor();
+  }
+  function renderKokurikulerNarasiEditor() {
+    const box = $('#k-narasi-editor');
+    if (!box) return;
+    const prog = currentKokurikulerNarasiProgram();
+    if (!prog) {
+      box.innerHTML = '<div class="empty-state">Pilih kelas dan program kokurikuler terlebih dahulu pada Tab 1 &amp; Tab 2.</div>';
+      const prev = $('#k-narasi-preview');
+      if (prev) prev.textContent = 'Belum ada program untuk dipratinjau.';
+      return;
+    }
+    const d = KOKURIKULER_CACHE || {};
+    const templates = (d.narasiTemplates && d.narasiTemplates[prog.key] && d.narasiTemplates[prog.key].templates)
+      || (d.narasiBank && d.narasiBank[prog.key])
+      || (d.narasiDefault || KOKURIKULER_NARASI_DEFAULT);
+    const opts = Array.isArray(d.skalaOptions) && d.skalaOptions.length
+      ? d.skalaOptions
+      : KOKURIKULER_LEVELS.map((lv, i) => ({ kode: lv, nama: KOKURIKULER_SCALES[i] || lv }));
+    const dimMap = (d.dimensiList || DIMENSI_PROFIL_DEFAULT).reduce((m, x) => { m[x.kode] = x; return m; }, {});
+    const aspekContoh = kokurikulerJoinListClient((prog.dimensiTarget || []).map(k => kokurikulerLowerFirstClient((dimMap[k] && (dimMap[k].aspek || dimMap[k].nama)) || k)));
+    box.innerHTML = opts.map(o => {
+      const t = templates[o.kode] || {};
+      return '<div class="subpanel-card">'
+        + '<div class="flex items-center justify-between gap-2 mb-2">'
+        + '<span class="field-label mb-0" style="font-size:.9rem">' + esc(o.nama) + '</span>'
+        + '<button type="button" class="btn-secondary btn-xs" data-action="insertKokNarasiAspek" data-level="' + esc(o.kode) + '">Sisipkan {{aspek}}</button>'
+        + '</div>'
+        + '<label class="field-label" for="k-nar-' + esc(o.kode) + '">Kalimat capaian (diawali kata kerja, mis. "menunjukkan penguasaan…")</label>'
+        + '<textarea id="k-nar-' + esc(o.kode) + '" class="input-field k-nar-body" data-level="' + esc(o.kode) + '" rows="3" maxlength="600" placeholder="' + esc('Contoh: menunjukkan penguasaan yang sangat baik pada aspek ' + (aspekContoh || 'yang dinilai') + ' melalui pembiasaan harian') + '">' + esc(t.narasi || '') + '</textarea>'
+        + '<label class="field-label mt-2" for="k-pen-' + esc(o.kode) + '">Kalimat saran/penutup (opsional)</label>'
+        + '<textarea id="k-pen-' + esc(o.kode) + '" class="input-field k-nar-closing" data-level="' + esc(o.kode) + '" rows="2" maxlength="400" placeholder="Contoh: Pertahankan konsistensi ibadah dan adab harian sebagai teladan bagi teman sebaya.">' + esc(t.penutup || '') + '</textarea>'
+        + '</div>';
+    }).join('');
+  }
+  function insertKokNarasiAspek(button) {
+    const level = button?.dataset?.level || '';
+    const ta = $('#k-nar-' + level) || $('#k-pen-' + level);
+    if (!ta) return;
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? start;
+    const token = '{{aspek}}';
+    ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = start + token.length;
+  }
+  function resetKokurikulerNarasi() {
+    $$('#k-narasi-editor .k-nar-body, #k-narasi-editor .k-nar-closing').forEach(el => { el.value = ''; });
+    safeMsg('k-narasi-status', 'Form dikosongkan. Simpan untuk kembali memakai kalimat bawaan.', true);
+  }
+  async function loadKokurikulerNarasi(button) {
+    const prog = currentKokurikulerNarasiProgram();
+    if (!prog) return toast('Pilih program kokurikuler terlebih dahulu.', false);
+    setBusy(button, true, 'Memuat…');
+    try {
+      await loadKokurikuler();
+      renderKokurikulerNarasiForm();
+      safeMsg('k-narasi-status', 'Narasi tersimpan untuk "' + prog.judul + '" dimuat.', true);
+    } catch (e) { safeMsg('k-narasi-status', e.message, false); }
+    finally { setBusy(button, false); }
+  }
+  function collectKokurikulerNarasiRows() {
+    const rows = [];
+    $$('#k-narasi-editor .k-nar-body').forEach(ta => {
+      const lv = ta.dataset.level;
+      const closing = $('#k-pen-' + lv);
+      rows.push({ level: lv, narasi: ta.value.trim(), penutup: closing ? closing.value.trim() : '' });
+    });
+    return rows;
+  }
+  async function saveKokurikulerNarasi(button) {
+    if (!isKokWaka()) return toast('Hanya Waka Kurikulum yang dapat menyusun bank narasi.', false);
+    const prog = currentKokurikulerNarasiProgram();
+    if (!prog) return toast('Pilih program kokurikuler terlebih dahulu.', false);
+    const rows = collectKokurikulerNarasiRows();
+    if (!rows.length) return toast('Tidak ada narasi untuk disimpan.', false);
+    setBusy(button || $('[data-action="saveKokurikulerNarasi"]'), true, 'Menyimpan…');
+    try {
+      const res = await api('saveKokurikulerNarasi', { judul: prog.judul, rows });
+      await loadKokurikuler();
+      renderKokurikulerNarasiForm();
+      safeMsg('k-narasi-status', 'Bank narasi "' + prog.judul + '" tersimpan (' + ((res.updated || 0) + (res.inserted || 0)) + ' tahap' + (res.cleared ? ', ' + res.cleared + ' dikosongkan' : '') + ').', true);
+    } catch (e) { safeMsg('k-narasi-status', e.message, false); }
+    finally { setBusy(button || $('[data-action="saveKokurikulerNarasi"]'), false); }
+  }
+  async function previewKokurikulerNarasi(button) {
+    const prog = currentKokurikulerNarasiProgram();
+    const prev = $('#k-narasi-preview');
+    if (!prog) { if (prev) prev.textContent = 'Pilih program kokurikuler terlebih dahulu.'; return; }
+    const level = $('#k-narasi-preview-level')?.value || 'L4';
+    // Pratinjau memakai SEMUA program kelas ini supaya bentuk penggabungan
+    // antar kegiatan terlihat — persis seperti paragraf rapor sebenarnya.
+    const items = kokurikulerNarasiPrograms().map(p => ({
+      judul: p.judul, tema: p.tema, tujuan: p.tujuan, dimensiTarget: p.dimensiTarget, level: level
+    }));
+    setBusy(button, true, 'Menyusun…');
+    try {
+      const res = await api('previewKokurikulerNarasi', { items });
+      if (prev) prev.textContent = res.narasi || 'Belum ada narasi yang bisa disusun — pastikan program memiliki dimensi yang dinilai.';
+    } catch (e) {
+      if (prev) prev.textContent = 'Gagal menyusun pratinjau: ' + e.message;
+    } finally { setBusy(button, false); }
   }
   function selectKokurikulerAct(button) {
     const id = button?.dataset?.id || '';
     if ($('#k-kegiatan-select') && id) $('#k-kegiatan-select').value = id;
     renderKokurikulerActivityList();
     renderKokurikulerScoreTable();
-    applyReadOnlyContainer('#k-table');
     switchKokTab('nilai', true);
     $('#k-score-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function editKokurikulerAct(button) {
-    if (isPageReadOnly('p-kokurikuler')) return toast('Hanya Wali Kelas yang dapat mengelola kegiatan Kokurikuler.', false);
+    if (!isKokWaka()) return toast('Hanya Waka Kurikulum yang dapat mengubah program Kokurikuler.', false);
     const id = button?.dataset?.id || '';
     const keg = ((KOKURIKULER_CACHE && KOKURIKULER_CACHE.kegiatan) || []).find(k => k.id === id);
     if (!keg) return;
@@ -4661,33 +5119,42 @@
     if ($('#k-judul')) $('#k-judul').value = keg.judul || '';
     if ($('#k-tema')) $('#k-tema').value = keg.tema || '';
     if ($('#k-tujuan')) $('#k-tujuan').value = keg.tujuan || '';
-    if ($('#k-form-title')) $('#k-form-title').textContent = 'Ubah Kegiatan: ' + keg.judul;
+    if ($('#k-target-classes-wrap')) $('#k-target-classes-wrap').classList.add('hidden');
+    if ($('#k-form-title')) $('#k-form-title').textContent = 'Ubah Kegiatan (' + keg.kelas + '): ' + keg.judul;
     renderKokurikulerDimCheckboxes(keg.dimensiTarget || []);
     $('#k-judul')?.focus();
     $('#k-act-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   async function saveKokurikulerKegiatan(button) {
-    if (isPageReadOnly('p-kokurikuler')) return toast('Hanya Wali Kelas yang dapat mengelola kegiatan Kokurikuler.', false);
+    if (!isKokWaka()) return toast('Hanya Waka Kurikulum yang dapat memilih atau memprogram kegiatan Kokurikuler.', false);
     const kelas = $('#k-kelas')?.value || '', semester = $('#k-sem')?.value || '', tahunAjaran = $('#k-thn')?.value || '';
-    if (!kelas || !semester || !tahunAjaran) return toast('Pilih kelas dan pastikan periode aktif ditetapkan.', false);
+    if (!semester || !tahunAjaran) return toast('Pastikan periode aktif telah ditetapkan.', false);
     const id = $('#k-edit-id')?.value.trim() || '';
     const judul = $('#k-judul')?.value.trim() || '';
     const tema = $('#k-tema')?.value.trim() || '';
     const tujuan = $('#k-tujuan')?.value.trim() || '';
     const dimensiTarget = $$('#k-dim-grid .k-dim-cb:checked').map(cb => cb.value);
+    const checkedClasses = $$('#k-target-classes-grid .k-target-cls-cb:checked').map(cb => cb.value);
+    const kelasList = id ? [] : (checkedClasses.length ? checkedClasses : (kelas ? [kelas] : []));
+    if (!id && !kelasList.length) return toast('Pilih minimal 1 kelas sasaran program kokurikuler.', false);
     if (!judul) return toast('Judul kegiatan kokurikuler wajib diisi.', false);
     if (!dimensiTarget.length) return toast('Pilih minimal 1 Dimensi Profil Lulusan.', false);
     setBusy(button || $('[data-action="saveKokurikulerKegiatan"]'), true, 'Menyimpan…');
     try {
-      const res = await api('saveKokurikulerKegiatan', { id, kelas, semester, tahunAjaran, judul, tema, tujuan, dimensiTarget });
+      const res = await api('saveKokurikulerKegiatan', { id, kelas: kelas || kelasList[0], kelasList, semester, tahunAjaran, judul, tema, tujuan, dimensiTarget });
       resetKokurikulerForm();
       await loadKokurikuler(res && res.id ? res.id : id);
-      safeMsg('k-act-status', (res && res.updated ? 'Kegiatan diperbarui.' : 'Kegiatan ditambahkan.') + ' Klik Nilai Siswa untuk menilai peserta.', true);
+      const summaryTxt = res && res.updated
+        ? 'Program kokurikuler diperbarui.'
+        : ((res && res.createdCount)
+          ? 'Program ditetapkan ke ' + res.createdCount + ' kelas' + (res.skippedCount ? ' (' + res.skippedCount + ' kelas sudah memiliki program ini).' : '.')
+          : 'Program sudah tersedia di seluruh kelas yang dipilih.');
+      safeMsg('k-act-status', summaryTxt, true);
     } catch (e) { safeMsg('k-act-status', e.message, false); }
     finally { setBusy(button || $('[data-action="saveKokurikulerKegiatan"]'), false); }
   }
   async function deleteKokurikulerAct(button) {
-    if (isPageReadOnly('p-kokurikuler')) return toast('Hanya Wali Kelas yang dapat menghapus kegiatan Kokurikuler.', false);
+    if (!isKokWaka()) return toast('Hanya Waka Kurikulum yang dapat menghapus program Kokurikuler.', false);
     const id = button?.dataset?.id || '';
     const keg = ((KOKURIKULER_CACHE && KOKURIKULER_CACHE.kegiatan) || []).find(k => k.id === id);
     if (!id || !keg) return;
@@ -4702,29 +5169,34 @@
     finally { setBusy(button, false); }
   }
   function applyKokurikulerBshAll() {
+    if (!isKokWalas()) return toast('Hanya Wali Kelas yang dapat mengisi nilai Kokurikuler.', false);
+    // 'L3' = tahap standar (Cakap di profil Kemendikdasmen, BSH di profil Predikat).
     let changed = 0;
     $$('#k-table .k-dim-val').forEach(sel => {
-      if (!sel.value) { sel.value = 'BSH'; changed++; }
+      if (!sel.value && !sel.disabled) { sel.value = 'L3'; changed++; }
     });
     if (!changed) return toast('Semua kolom dimensi yang kosong sudah terisi.', true);
-    safeMsg('k-score-status', changed + ' sel dimensi kosong diisi otomatis dengan BSH.', true);
+    safeMsg('k-score-status', changed + ' sel dimensi kosong diisi otomatis dengan tahap standar (' + kokurikulerScaleLabelClient('L3') + ').', true);
   }
   function generateKokurikulerDescAll() {
+    if (!isKokWalas()) return toast('Hanya Wali Kelas yang dapat menyusun deskripsi Kokurikuler.', false);
     const keg = getActiveKokurikulerActivity();
     if (!keg) return toast('Pilih kegiatan terlebih dahulu.', false);
-    const dimMap = ((KOKURIKULER_CACHE && KOKURIKULER_CACHE.dimensiList) || DIMENSI_PROFIL_DEFAULT).reduce((m, x) => { m[x.kode] = x; return m; }, {});
     let filled = 0;
     $$('#k-table tr[data-nis]').forEach(row => {
       const desc = row.querySelector('.k-desc');
       if (!desc || desc.value.trim()) return;
-      const parts = [];
+      const dimensiNilai = {};
       row.querySelectorAll('.k-dim-val').forEach(sel => {
-        if (!sel.value) return;
-        const label = (dimMap[sel.dataset.dim] && dimMap[sel.dataset.dim].singkat) || sel.dataset.dim;
-        parts.push(label + ' (' + sel.value + ')');
+        if (sel.value) dimensiNilai[sel.dataset.dim] = sel.value;
       });
-      if (!parts.length) return;
-      desc.value = 'Pada kegiatan ' + keg.judul + ', ananda menunjukkan capaian profil lulusan pada dimensi ' + parts.join(', ') + '.';
+      if (!Object.keys(dimensiNilai).length) return;
+      // Paragraf utuh (bukan daftar "dimensi X tahap Y") agar konsisten dengan
+      // narasi yang tercetak pada rapor.
+      desc.value = buildKokurikulerNarrativeClient([{
+        judul: keg.judul, tema: keg.tema, tujuan: keg.tujuan,
+        dimensiTarget: keg.dimensiTarget, dimensiNilai: dimensiNilai
+      }]);
       filled++;
     });
     if (!filled) return toast('Tidak ada deskripsi kosong untuk disusun (isi nilai dimensi terlebih dahulu).', false);
@@ -4735,10 +5207,15 @@
     if (!keg || !KOKURIKULER_CACHE) return toast('Pilih kegiatan kokurikuler terlebih dahulu.', false);
     const dims = keg.dimensiTarget || [];
     const header = ['NIS', 'Nama Siswa', ...dims, 'Deskripsi Proses'];
+    // Nilai ditulis sebagai NAMA tahap (bukan kode L3) supaya guru nyaman
+    // mengedit di Excel; saat diunggah kembali namanya dinormalkan ke level.
     const rows = $$('#k-table tr[data-nis]').map(row => {
       const nis = row.dataset.nis;
       const nama = row.children[2]?.textContent || '';
-      const vals = dims.map(dk => row.querySelector('.k-dim-val[data-dim="' + dk + '"]')?.value || '');
+      const vals = dims.map(dk => {
+        const v = row.querySelector('.k-dim-val[data-dim="' + dk + '"]')?.value || '';
+        return v ? kokurikulerScaleLabelClient(v) : '';
+      });
       const desc = row.querySelector('.k-desc')?.value || '';
       return [nis, nama, ...vals, desc];
     });
@@ -4779,10 +5256,11 @@
           const r = rowMap[tr.dataset.nis];
           if (!r) return;
           Object.keys(dimIdx).forEach(dk => {
-            const val = String(r[dimIdx[dk]] || '').trim().toUpperCase();
+            const rawV = String(r[dimIdx[dk]] || '').trim();
+            const val = normalizeKokurikulerScaleClient(rawV);
             const sel = tr.querySelector('.k-dim-val[data-dim="' + dk + '"]');
             if (sel) {
-              if (!val || KOKURIKULER_SCALES.includes(val)) sel.value = val;
+              if (!rawV || val) sel.value = val || '';
               else invalidScaleCount++;
             }
           });
@@ -4799,7 +5277,7 @@
     reader.readAsArrayBuffer(file);
   }
   async function saveKokurikulerNilai(button) {
-    if (isPageReadOnly('p-kokurikuler')) return toast('Hanya Wali Kelas yang dapat mengisi nilai Kokurikuler.', false);
+    if (!isKokWalas()) return toast('Hanya Wali Kelas yang dapat mengisi nilai Kokurikuler.', false);
     const kelas = $('#k-kelas')?.value || '', semester = $('#k-sem')?.value || '', tahunAjaran = $('#k-thn')?.value || '';
     const keg = getActiveKokurikulerActivity();
     if (!kelas || !semester || !tahunAjaran || !keg) return toast('Pilih kelas dan kegiatan kokurikuler.', false);
@@ -4896,7 +5374,7 @@
     const sikapEnabled = sek.enablePenilaianSikap !== undefined ? (sek.enablePenilaianSikap !== 'false') : isSikapEnabled();
     const abs = d.absensi || { s: 0, i: 0, a: 0 };
     const eks = (d.ekstrakurikuler || []).map(e => e.nama + ' (' + e.nilai + (e.deskripsi ? ': ' + e.deskripsi : '') + ')').join('; ') || '-';
-    const kok = kokEnabled ? (d.kokurikuler || []).map(k => k.judul + (k.ringkasanDimensi ? ': ' + k.ringkasanDimensi : '')).join(' | ') : '';
+    const kok = kokEnabled ? (d.kokurikulerNarasi || (d.kokurikuler || []).map(k => k.narasi || k.deskripsi || k.ringkasanDimensi || '').filter(Boolean).join(' ') || '') : '';
     const cat = d.catatanWali || {};
     const lines = [
       'Absensi — Sakit: ' + abs.s + ' · Izin: ' + abs.i + ' · Tanpa Keterangan: ' + abs.a,
@@ -4934,29 +5412,44 @@
     if (/^(VII|VIII|IX)\b/.test(k)) return 'D';
     return 'D';
   }
-  function buildKokurikulerProseHtml(kokList, dimMap) {
+  /**
+   * Blok Kokurikuler pada pratinjau/cetak HTML rapor.
+   *
+   * Server sudah mengirim `kokurikulerNarasi` (satu paragraf gabungan seluruh
+   * kegiatan). Bila ada, itu yang dipakai — sama persis dengan {{Kokurikuler}}
+   * pada PDF. Jalur lama (rincian per dimensi) hanya berlaku untuk data arsip
+   * yang belum punya narasi.
+   */
+  function buildKokurikulerProseHtml(kokList, dimMap, narasi, sekolahSettings) {
     if (!kokList || !kokList.length) return '';
-    const paras = kokList.map(k => {
+    const paragraph = String(narasi || kokList[0] && kokList[0].narasi || '').trim();
+    if (paragraph) {
+      return '<div class="r-sampel-box">'
+        + '<div class="r-sampel-box-head">Kokurikuler</div>'
+        + '<div class="r-sampel-box-body">' + esc(paragraph) + '</div></div>';
+    }
+    const blocks = kokList.map(k => {
       const dn = k.dimensiNilai || {};
       const keys = (k.dimensiTarget && k.dimensiTarget.length ? k.dimensiTarget : Object.keys(dn)).filter(dk => !!dn[dk]);
-      const dimText = keys.map(dk => ((dimMap[dk] && dimMap[dk].singkat) || dk) + ': ' + dn[dk]).join(', ');
       const judulTema = esc(k.judul) + (k.tema ? ' (' + esc(k.tema) + ')' : '');
-      const body = k.deskripsi
-        ? esc(k.deskripsi)
-        : (dimText ? 'Capaian Profil Lulusan: ' + esc(dimText) + '.' : 'Telah mengikuti kegiatan dengan baik.');
-      const normDesc = String(k.deskripsi || '').trim().replace(/[.!?\s]+$/, '');
-      const hasAutoDimSuffix = !!(dimText && (
-        /\((BB|MB|BSH|SB)\)$/i.test(normDesc)
-        || (k.ringkasanDimensi && normDesc.includes(String(k.ringkasanDimensi).trim()))
-        || normDesc.toLowerCase().includes(dimText.toLowerCase())
-      ));
-      return '<div style="margin-bottom:4px"><strong>' + judulTema + ':</strong> ' + body
-        + (k.deskripsi && dimText && !hasAutoDimSuffix ? ' <span style="color:#374151">[' + esc(dimText) + ']</span>' : '')
-        + '</div>';
+      let out = '<div style="margin-bottom:6px">Pada semester ini melalui kegiatan kokurikuler <strong>' + judulTema + '</strong>, ananda menunjukkan:';
+      if (keys.length) {
+        keys.forEach(dk => {
+          const dName = (dimMap[dk] && dimMap[dk].nama) || (dimMap[dk] && dimMap[dk].singkat) || dk;
+          const scLabel = kokurikulerScaleLabelClient(normalizeKokurikulerScaleClient(dn[dk], sekolahSettings), sekolahSettings);
+          out += '<div style="margin-top:2px">Pada dimensi ' + esc(String(dName).toLowerCase()) + ' &ndash; ananda <strong>' + esc(scLabel) + '</strong> dalam capaian kompetensi program kokurikuler ini.</div>';
+        });
+      }
+      const normDesc = String(k.deskripsi || '').trim();
+      const isAutoNarasi = /^Pada kegiatan kokurikuler /i.test(normDesc) || /^Pada kegiatan .+, ananda menunjukkan capaian/i.test(normDesc) || /^Pada semester ini, dalam kegiatan /i.test(normDesc);
+      if (normDesc && (!keys.length || !isAutoNarasi)) {
+        out += '<div style="margin-top:3px">' + esc(normDesc) + '</div>';
+      }
+      return out + '</div>';
     });
     return '<div class="r-sampel-box">'
       + '<div class="r-sampel-box-head">Kokurikuler</div>'
-      + '<div class="r-sampel-box-body">' + paras.join('') + '</div></div>';
+      + '<div class="r-sampel-box-body">' + blocks.join('') + '</div></div>';
   }
   function formatSampelSemester(sem) {
     const s = String(sem || '').trim().toLowerCase();
@@ -5047,7 +5540,7 @@
 
     const dimMap = DIMENSI_PROFIL_DEFAULT.reduce((m, x) => { m[x.kode] = x; return m; }, {});
     const kokAllowed = sek.enableKokurikuler !== undefined ? (sek.enableKokurikuler !== 'false') : isKokurikulerEnabled();
-    const kokHtml = kokAllowed ? buildKokurikulerProseHtml(d.kokurikuler || [], dimMap) : '';
+    const kokHtml = kokAllowed ? buildKokurikulerProseHtml(d.kokurikuler || [], dimMap, d.kokurikulerNarasi, sek) : '';
 
     const predLabel = p => p === 'A' ? 'Sangat baik' : p === 'B' ? 'Baik' : p === 'C' ? 'Cukup' : (p || '--');
     let eksHtml = '';
@@ -5750,7 +6243,7 @@
         histBody.innerHTML = periods.map(p => {
           const abs = p.absensi || { s: 0, i: 0, a: 0 };
           const eks = (p.ekstrakurikuler || []).map(e => e.nama + ' (' + e.nilai + (e.deskripsi ? ': ' + e.deskripsi : '') + ')').join('; ') || '-';
-          const kok = (p.kokurikuler || []).map(k => k.judul + (k.ringkasanDimensi ? ' [' + k.ringkasanDimensi + ']' : '')).join('; ') || '-';
+          const kok = (p.kokurikuler || []).map(k => k.judul + (k.predikat ? ' [' + k.predikat + ']' : (k.ringkasanDimensi ? ' [' + k.ringkasanDimensi + ']' : ''))).join('; ') || '-';
           const kep = (p.catatanWali && p.catatanWali.keputusan) || '-';
           const ref = p.refleksi
             ? '<div class="text-xs text-blue-800 mt-1">Refleksi: ' + esc(p.refleksi.targetBerikutnya || p.refleksi.halDikuasai || p.refleksi.pesanSiswa || 'Tersimpan') + '</div>'
@@ -5898,7 +6391,7 @@
       p.label, p.semester, p.tahunAjaran, p.kelas,
       p.absensi?.s ?? 0, p.absensi?.i ?? 0, p.absensi?.a ?? 0,
       (p.ekstrakurikuler || []).map(e => e.nama + ' (' + e.nilai + ')').join('; '),
-      ...(kokVisible ? [(p.kokurikuler || []).map(k => k.judul + ': ' + (k.ringkasanDimensi || '')).join('; ')] : []),
+      ...(kokVisible ? [(p.kokurikuler || []).map(k => k.judul + (k.predikat ? ' [' + k.predikat + ']' : '') + (k.narasi ? ': ' + k.narasi : (k.deskripsi ? ': ' + k.deskripsi : ''))).join('; ')] : []),
       p.catatanWali?.keputusan || '',
       p.refleksi ? (p.refleksi.targetBerikutnya || p.refleksi.halDikuasai || p.refleksi.pesanSiswa || '') : ''
     ]);
@@ -6157,7 +6650,7 @@
       kokBox.classList.toggle('hidden', !kokAllowed);
       if (kokAllowed) {
         kokBox.innerHTML = '<b>Kokurikuler (8 Dimensi Profil Lulusan):</b><br>' + ((p.kokurikuler || []).length
-          ? p.kokurikuler.map(k => esc(k.judul) + ' — ' + esc(k.deskripsi || k.ringkasanDimensi || '-')).join('<br>')
+          ? esc((p.kokurikuler[0] && p.kokurikuler[0].narasi) || p.kokurikuler.map(k => k.judul + ' — ' + (k.deskripsi || k.ringkasanDimensi || '-')).join(' '))
           : 'Belum ada catatan kokurikuler.');
       }
     }
@@ -7281,8 +7774,10 @@
     const isAdmin = !!(USER && USER.role === 'Admin');
     $('#set-sikap-wrap')?.classList.toggle('hidden', !isAdmin);
     $('#set-kok-wrap')?.classList.toggle('hidden', !isAdmin);
+    $('#set-skala-kok-wrap')?.classList.toggle('hidden', !isAdmin);
     if ($('#set-enable-sikap')) $('#set-enable-sikap').value = s.enablePenilaianSikap === 'false' ? 'false' : 'true';
     if ($('#set-enable-kokurikuler')) $('#set-enable-kokurikuler').value = s.enableKokurikuler === 'false' ? 'false' : 'true';
+    if ($('#set-skala-kokurikuler')) $('#set-skala-kokurikuler').value = String(s.skalaKokurikuler || '').toUpperCase() === 'PREDIKAT' ? 'PREDIKAT' : 'KEMENDIKDASMEN';
     if ($('#set-mnt-mode')) $('#set-mnt-mode').value = s.maintenanceMode === 'true' ? 'true' : 'false';
     setVal('set-mnt-msg', s.maintenanceMessage || '');
     updateMaintenanceBannerUi();
@@ -7354,6 +7849,7 @@
     if (USER && USER.role === 'Admin') {
       payload.enablePenilaianSikap = $('#set-enable-sikap')?.value === 'false' ? 'false' : 'true';
       payload.enableKokurikuler = $('#set-enable-kokurikuler')?.value === 'false' ? 'false' : 'true';
+      payload.skalaKokurikuler = $('#set-skala-kokurikuler')?.value === 'PREDIKAT' ? 'PREDIKAT' : 'KEMENDIKDASMEN';
     }
     setBusy(button || $('[data-action="saveSchoolSettings"]'), true, 'Menyimpan…');
     try {
@@ -7361,6 +7857,9 @@
       if (r && r.faseAktif) DATA.faseAktif = r.faseAktif;
       DATA.settings = Object.assign({}, DATA.settings, r.settings || payload);
       WORKBENCH_CACHE = null;
+      // Profil skala bisa berubah → buang cache kokurikuler agar label tahap
+      // dan bank narasi dimuat ulang dengan penamaan yang baru.
+      KOKURIKULER_CACHE = null;
       saveBootCache();
       syncPhaseMenus();
       populateSettingsAndWeightForms();

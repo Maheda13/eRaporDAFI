@@ -12,8 +12,9 @@
   // mengedit source (mis. ditanam oleh GitHub Actions).
   // ---------------------------------------------------------------------------
   var CONFIG = {
-    apiUrl: global.ERAPOR_API_URL || 'https://script.google.com/macros/s/AKfycbyae6cxEgZDGpxNdSksDUnZJhY-RBpt-D1jHfbEPAIzMhFuvedKWh7Ea-zDIO14Br3i/exec',
-    mode: 'direct' // 'direct' | 'proxy'
+    apiUrl: global.ERAPOR_API_URL || 'https://script.google.com/macros/s/AKfycbyKxMPOcHCuwGlDJ-qq4cw6yRNMKCG63rLjo5Z4ARYYGUM7vRll8cfAA7CiJEMFOal4FA/exec',
+    mode: 'direct', // 'direct' | 'proxy'
+    version: 'v2.2.0'
   };
 
   var TOKEN_KEY = 'rToken';   // token sesi — display convenience saja, bukan otoritas
@@ -60,6 +61,7 @@
     'getDataNilaiInput', 'getAbsensiSiswa', 'getSiswaByKelas', 'getUploadStatus',
     'getRaportData', 'getBulkRaportData', 'getIndukStudents', 'getStudentJourney', 'getMonitoringData', 'getArchiveNilai', 'getArchiveStudents',
     'getMyWorkbench', 'getNilaiEkstra', 'getKokurikulerData', 'getProgressSummary', 'getCapaianTracking',
+    'previewKokurikulerNarasi',
     'getSiswaList', 'getAssignmentList', 'getMapelList', 'getCatatanWali',
     'getPortalLinks', 'getTahfidzData',
     'getSystemReadiness', 'getAuditLogs'
@@ -345,6 +347,7 @@
     getUser: function () { return session.user; },
     makeError: makeError,
     config: CONFIG,
+    version: CONFIG.version,
     handleAuthError: handleAuthError
   };
 })(window);

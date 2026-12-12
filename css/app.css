@@ -493,6 +493,15 @@ h1, h2, h3, h4, h5, .brand, .auth-title, .hero-title, .text-subhead {
 }
 .logout-btn:hover { border-color: #FFFFFF; color: #D40D15; background: #FFFFFF; }
 .logout-btn:active { transform: scale(0.97); }
+.sidebar-version {
+  margin-top: .45rem; text-align: center;
+  font-family: var(--font-mono); font-size: .68rem; font-weight: 500;
+  color: rgba(255, 255, 255, 0.72); letter-spacing: .04em;
+}
+.app-loading-version {
+  font-family: var(--font-mono); font-size: .74rem; font-weight: 600;
+  color: rgba(255, 255, 255, 0.78); letter-spacing: .06em; margin-top: -.25rem;
+}
 
 /* Collapsed Sidebar (Desktop) */
 @media (min-width: 768px) {
@@ -502,7 +511,8 @@ h1, h2, h3, h4, h5, .brand, .auth-title, .hero-title, .text-subhead {
   #sidebar.collapsed .sidebar-pass-btn,
   #sidebar.collapsed .nav-group-label,
   #sidebar.collapsed .nav-item span,
-  #sidebar.collapsed .logout-btn span { display: none !important; }
+  #sidebar.collapsed .logout-btn span,
+  #sidebar.collapsed .sidebar-version { display: none !important; }
   #sidebar.collapsed .sidebar-user { justify-content: center; padding: .65rem .4rem; }
   #sidebar.collapsed .nav-item {
     justify-content: center; padding: .7rem 0;
@@ -1564,6 +1574,8 @@ table.r-print-table tr { break-inside: avoid; page-break-inside: avoid; }
 }
 .role-readonly .ro-hide,
 .page-readonly .ro-hide { display: none !important; }
+#p-kokurikuler:not(.is-waka-kurikulum) .kok-waka-only { display: none !important; }
+#p-kokurikuler:not(.is-kok-walas) .kok-walas-only { display: none !important; }
 
 /* Dark Theme compatibility for Tailwind utility classes */
 html[data-theme="dark"] .text-\[\#1A1A1A\],

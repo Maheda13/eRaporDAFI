@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dummy Rapor SAS (A4) — eRapor SMPIT Darul Fikri Sidoarjo</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #D8DCE3;
+      color: #000000;
+      font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Bilah alat layar (otomatis hilang saat dicetak / simpan PDF) */
+    .print-modal-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #14161B;
+      color: #FFFFFF;
+      border-bottom: 3px solid #E5232B;
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }
+    .print-bar-meta { display: flex; flex-direction: column; gap: 2px; }
+    .print-bar-meta strong { font-size: 14px; font-weight: 700; }
+    .print-bar-meta span { font-size: 12px; color: #CBD5E1; }
+    .print-bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .print-sig-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #E5E7EB;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .btn-print {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 16px;
+      background: #10B981;
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-print:hover { background: #059669; }
+
+    /* Kanvas A4 di layar */
+    .html-print-sheets {
+      max-width: 224mm;
+      margin: 18px auto 36px;
+      padding: 0 10px;
+    }
+    .r-print-sheet {
+      background: #FFFFFF;
+      color: #000000;
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto 18px;
+      padding: 13mm 15mm 14mm;
+      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.18);
+      border-radius: 4px;
+    }
+
+    /* Tata letak resmi sesuai standar cetak rapor A4 & sampel-rapor.pdf */
+    .r-sampel-doc {
+      width: 100%;
+      border-collapse: collapse;
+      color: #000000;
+      font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+    }
+    .r-sampel-repeat-head td { border: 0 !important; padding: 0 0 8px !important; }
+    .r-sampel-title {
+      text-align: center;
+      font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+      font-size: 13.5pt;
+      font-weight: 700;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+      margin: 0 0 14px;
+      color: #000000;
+    }
+    .r-sampel-meta {
+      display: grid;
+      grid-template-columns: 1.25fr 0.85fr;
+      gap: 0 28px;
+      font-size: 10pt;
+      line-height: 1.42;
+      padding-bottom: 2px;
+    }
+    .r-sampel-meta table { width: 100%; border-collapse: collapse; }
+    .r-sampel-meta td {
+      padding: 1.5px 2px !important;
+      border: 0 !important;
+      vertical-align: top;
+      color: #000000;
+    }
+    .r-sampel-meta td.lbl { width: 32%; font-weight: 400; }
+    .r-sampel-meta .r-meta-right td.lbl { width: 38%; }
+    .r-sampel-meta td.sep { width: 12px; text-align: center; }
+    .r-sampel-meta td.val { font-weight: 400; }
+    .r-sampel-meta td.val-bold { font-weight: 700; text-transform: uppercase; }
+
+    table.r-sampel-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10pt;
+      margin-bottom: 12px;
+      border: 1.5px solid #000000;
+    }
+    table.r-sampel-table thead { display: table-header-group; }
+    table.r-sampel-table th,
+    table.r-sampel-table td {
+      border: 1px solid #000000;
+      padding: 6px 8px;
+      vertical-align: middle;
+      color: #000000;
+    }
+    table.r-sampel-table th {
+      background: #F2EFE9;
+      font-weight: 700;
+      text-align: center;
+      font-size: 10pt;
+      line-height: 1.28;
+    }
+    table.r-sampel-table td.r-cap {
+      text-align: left;
+      vertical-align: middle;
+      line-height: 1.42;
+    }
+    table.r-sampel-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .r-tc { text-align: center; }
+
+    .r-sampel-box {
+      border: 1.5px solid #000000;
+      margin-bottom: 12px;
+      background: #FFFFFF;
+      color: #000000;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      display: flex;
+      flex-direction: column;
+    }
+    .r-sampel-box-head {
+      background: #F2EFE9;
+      border-bottom: 1px solid #000000;
+      text-align: center;
+      font-weight: 700;
+      font-size: 10pt;
+      padding: 5px 8px;
+    }
+    .r-sampel-box-body {
+      padding: 8px 10px;
+      font-size: 9.8pt;
+      line-height: 1.44;
+      min-height: 40px;
+    }
+    .r-sampel-box-body--center {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      flex: 1;
+    }
+    .r-sampel-split {
+      display: grid;
+      grid-template-columns: 0.74fr 1.26fr;
+      gap: 22px;
+      margin-bottom: 12px;
+      align-items: stretch;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .r-sampel-kenaikan {
+      border: 1.5px solid #000000;
+      padding: 6px 10px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 10pt;
+      margin-bottom: 12px;
+      color: #000000;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .r-sampel-sign-wrap { break-inside: avoid; page-break-inside: avoid; }
+    .r-sampel-ttd {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 16px;
+      font-size: 10pt;
+      text-align: left;
+      color: #000000;
+    }
+    .r-sampel-ttd-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 92px;
+      padding-left: 8px;
+    }
+    .r-sampel-ttd-name {
+      font-weight: 400;
+    }
+
+    .r-sig-dot { display: none; font-weight: 400; color: #374151; }
+    .sig-hidden .r-sig-name { display: none !important; }
+    .sig-hidden .r-sig-dot { display: inline !important; }
+
+    @page {
+      size: A4 portrait;
+      margin: 10mm 12mm 12mm;
+    }
+    @media print {
+      html, body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #FFFFFF !important;
+        margin: 0 !important;
+      }
+      .print-modal-bar { display: none !important; }
+      .html-print-sheets { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+      .r-print-sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-modal-bar">
+    <div class="print-bar-meta">
+      <strong>Dummy Rapor SAS (AFIQAH MAHESWARI — VII-B)</strong>
+      <span>Ukuran Kertas A4 · Format HTML Resmi Sesuai buildRaportSheetHtml &amp; sampel-rapor.pdf</span>
+    </div>
+    <div class="print-bar-actions">
+      <label class="print-sig-toggle">
+        <input type="checkbox" id="toggle-kokurikuler" checked>
+        <span>Tampilkan Kokurikuler</span>
+      </label>
+      <label class="print-sig-toggle">
+        <input type="checkbox" id="toggle-ttd" checked>
+        <span>Tampilkan Nama Kepala Sekolah &amp; Wali Kelas</span>
+      </label>
+      <button type="button" class="btn-print" onclick="window.print()">Cetak / Simpan PDF (A4)</button>
+    </div>
+  </div>
+
+  <div class="html-print-sheets" id="sheet-root">
+    <article class="r-print-sheet">
+      <div class="r-sampel-title">LAPORAN HASIL BELAJAR</div>
+      <table class="r-sampel-doc">
+        <thead class="r-sampel-repeat-head">
+          <tr>
+            <td>
+              <div class="r-sampel-meta">
+                <table>
+                  <tr><td class="lbl">Nama Murid</td><td class="sep">:</td><td class="val val-bold">AFIQAH MAHESWARI</td></tr>
+                  <tr><td class="lbl">NISN</td><td class="sep">:</td><td class="val">0122354211</td></tr>
+                  <tr><td class="lbl">Sekolah</td><td class="sep">:</td><td class="val">SMPIT Darul Fikri Sidoarjo</td></tr>
+                  <tr><td class="lbl">Alamat</td><td class="sep">:</td><td class="val">Sarirogo, RT.14, RW.03, Sidoarjo</td></tr>
+                </table>
+                <table class="r-meta-right">
+                  <tr><td class="lbl">Kelas</td><td class="sep">:</td><td class="val">VII-B</td></tr>
+                  <tr><td class="lbl">Fase</td><td class="sep">:</td><td class="val">D</td></tr>
+                  <tr><td class="lbl">Semester</td><td class="sep">:</td><td class="val">2 (dua)</td></tr>
+                  <tr><td class="lbl">Tahun Ajaran</td><td class="sep">:</td><td class="val">2025/2026</td></tr>
+                </table>
+              </div>
+            </td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="border:0;padding:0">
+              <table class="r-sampel-table">
+                <thead>
+                  <tr>
+                    <th style="width:34px">No</th>
+                    <th style="width:184px">Mata Pelajaran</th>
+                    <th style="width:66px">Nilai<br>Akhir</th>
+                    <th>Capaian Kompetensi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="r-tc">1</td>
+                    <td>Pendidikan Agama Islam dan Budi Pekerti</td>
+                    <td class="r-tc">87</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam memahami pengertian ghibah, menghindari dan membiasakan perilaku terpuji dengan menjauhi ghibah dalam kehidupan sehari-hari. Menunjukkan penguasaan yang baik dalam memahami perkembangan ilmu pengetahuan pada masa bani umayyah di Andalusia serta meneladani para ilmuwannya dalam menuntut ilmu.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">2</td>
+                    <td>Pendidikan Pancasila</td>
+                    <td class="r-tc">87</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam menjelaskan kearifan lokal dan perubahan budaya di lingkungannya serta mendeskripsikan nilai penting kerjasama dan gotong royong. Menunjukkan penguasaan yang baik dalam menjelaskan keragaman gender, suku dan budaya di Indonesia serta menjelaskan keragaman agama, ras dan antargolongan di Indonesia.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">3</td>
+                    <td>Bahasa Indonesia</td>
+                    <td class="r-tc">80</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang memadai dalam menentukan dan menganalisis unsur teks berita yang terdapat dalam koran cetak maupun elektronik.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">4</td>
+                    <td>Matematika</td>
+                    <td class="r-tc">90</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam menyelesaikan permasalahan terkait mengumpulkan, mengelompokkan, menyajikan, dan menganalisis data. Menunjukkan penguasaan yang baik dalam menyelesaikan permasalahan terkait skala dan laju perubahan, proporsi, perbandingan senilai dan berbalik nilai.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">5</td>
+                    <td>Ilmu Pengetahuan Alam</td>
+                    <td class="r-tc">88</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam membandingkan jarak, perpindahan, kecepatan, percepatan dan mengaplikasikan Hukum Newton dalam kehidupan sehari-hari. Menunjukkan penguasaan yang baik dalam menganalisis pembeda utama 5 kingdom makhluk hidup melalui proyek sederhana dengan tepat.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">6</td>
+                    <td>Ilmu Pengetahuan Sosial</td>
+                    <td class="r-tc">83</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam mengidentifikasi faktor-faktor penyebab perubahan potensi sumber daya alam dan menganalisis peran masyarakat dalam rantai perekonomian. Menunjukkan penguasaan yang baik dalam mengidentifikasi hubungan antara kondisi geografis dan keberagaman sosial budaya di masyarakat.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">7</td>
+                    <td>Bahasa Inggris</td>
+                    <td class="r-tc">85</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam memahami serta menyusun descriptive text sederhana terkait orang, benda, dan tempat menggunakan struktur dan unsur kebahasaan yang sesuai. Menunjukkan penguasaan yang baik dalam memahami dan menggunakan bentuk singular dan plural dalam kalimat sederhana dengan tepat sesuai konteks.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">8</td>
+                    <td>Pendidikan Jasmani Olah Raga dan Kesehatan</td>
+                    <td class="r-tc">89</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam mempraktikkan komponen kebugaran jasmani melalui aktivitas latihan dengan teknik yang benar.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">9</td>
+                    <td>Informatika</td>
+                    <td class="r-tc">90</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam memahami penggunaan internet sebagai media pembelajaran. Menunjukkan penguasaan yang baik dalam menggunakan aplikasi Canva untuk membuat desain sederhana, serta menghasilkan proyek flyer digital yang kreatif, rapi, dan komunikatif.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">10</td>
+                    <td>Prakarya</td>
+                    <td class="r-tc">95</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam membuat diorama dari barang bekas dan mendesain bingkai kreatif dengan memperhatikan fungsi, estetika, &amp; lingkungan, dan mengidentifikasi bahan, alat, dan teknik pengolahan serta merancang desain kemasan produk sederhana.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">11</td>
+                    <td>Bahasa Jawa</td>
+                    <td class="r-tc">93</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam menulis gagasan, pikiran, pandangan, arahan atau pesan tertulis untuk berbagai tujuan secara logis, kritis, dan kreatif menggunakan huruf latin dan Aksara Jawa, memahami informasi sederhana dari teks berbahasa Jawa lisan maupun tulisan, serta menyampaikan gagasan sederhana dengan unggah-ungguh basa.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">12</td>
+                    <td>Baca Tulis Al-Qur'an</td>
+                    <td class="r-tc">89</td>
+                    <td class="r-cap">Mampu dengan baik melafalkan ayat-ayat Al-Qur'an sesuai dengan kaidah makhrijul huruf dan tajwid hukum Ghunnah, Nun sukun atau tanwin mim sukun, alif lam ta'rif, Qolqolah, Mad Jaiz Munfashil dan Mad Wajib Muttashil, mempunyai hafalan 1 Juz dan 4 halaman dan sudah tertashih 1 Juz.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">13</td>
+                    <td>Bahasa Arab</td>
+                    <td class="r-tc">85</td>
+                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam menggunakan kosakata, ungkapan, dan struktur kalimat Bahasa Arab yang berkaitan dengan tema &#1575;&#1604;&#1578;&#1581;&#1610;&#1577; &#1608;&#1575;&#1604;&#1578;&#1593;&#1575;&#1585;&#1601; (perkenalan) dan &#1575;&#1604;&#1571;&#1587;&#1585;&#1577; (keluarga).</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="r-sampel-box" id="kokurikuler-section">
+                <div class="r-sampel-box-head">Kokurikuler</div>
+                <div class="r-sampel-box-body">
+                  Pada semester ini, dalam kegiatan Santri Integrity Program, murid menunjukkan penguasaan dan keteladanan yang sangat baik pada aspek keimanan dan ketakwaan kepada Tuhan YME, kemandirian, kesehatan, dan kewargaan melalui pembiasaan ibadah wajib dan sunah, penerapan adab harian, serta kedisiplinan menjaga kebersihan dan ketertiban lingkungan. Sementara pada kegiatan Speak Up: Show Your Voice, murid menampilkan kemampuan komunikasi, kreativitas, kolaborasi, dan penalaran kritis yang menonjol dalam mengeksplorasi bahasa asing (Bahasa Arab, Bahasa Inggris, maupun bilingual) melalui penyajian karya sesuai minatnya (pembaca berita, vlog, maupun drama bertema anti-perundungan). Pertahankan konsistensi dalam menjaga kedisiplinan ibadah dan adab harian sebagai inspirasi bagi teman sebaya, serta terus kembangkan keberanian dan kefasihan dalam menyampaikan gagasan berbahasa asing.
+                </div>
+              </div>
+
+              <table class="r-sampel-table">
+                <thead>
+                  <tr>
+                    <th style="width:32px">No</th>
+                    <th colspan="2" style="width:230px">Ekstrakurikuler</th>
+                    <th>Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="r-tc">1</td>
+                    <td style="width:146px">Pramuka</td>
+                    <td class="r-tc" style="width:84px">Baik</td>
+                    <td class="r-cap">Mengimplementasikan peraturan baris berbaris dan tata upacara pramuka penggalang.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">2</td>
+                    <td style="width:146px">Sketch</td>
+                    <td class="r-tc" style="width:84px">Sangat baik</td>
+                    <td class="r-cap">Mampu membuat desain karakter secara manual maupun digital.</td>
+                  </tr>
+                  <tr>
+                    <td class="r-tc">3</td>
+                    <td style="width:146px">--</td>
+                    <td class="r-tc" style="width:84px">--</td>
+                    <td class="r-tc">--</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="r-sampel-split">
+                <table class="r-sampel-table" style="margin-bottom:0">
+                  <thead>
+                    <tr><th colspan="2">Ketidakhadiran</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td style="width:68%">Sakit</td><td class="r-tc">--</td></tr>
+                    <tr><td>Ijin</td><td class="r-tc">--</td></tr>
+                    <tr><td>Tanpa Keterangan</td><td class="r-tc">--</td></tr>
+                  </tbody>
+                </table>
+                <div class="r-sampel-box" style="margin-bottom:0">
+                  <div class="r-sampel-box-head">Catatan Wali Kelas</div>
+                  <div class="r-sampel-box-body r-sampel-box-body--center">Kesuksesan dimulai dari kemauan untuk terus belajar dan berusaha menjadi lebih baik setiap hari.</div>
+                </div>
+              </div>
+
+              <div class="r-sampel-kenaikan">Keterangan Kenaikan Kelas : Naik ke kelas VIII</div>
+
+              <div class="r-sampel-sign-wrap">
+                <div class="r-sampel-box">
+                  <div class="r-sampel-box-head">Tanggapan Orang Tua/ Wali Murid</div>
+                  <div class="r-sampel-box-body" style="min-height:52px"></div>
+                </div>
+
+                <footer class="r-sampel-ttd">
+                  <div class="r-sampel-ttd-col">
+                    <div><br>Orang Tua Murid,</div>
+                    <div style="margin-top:46px">. . . . . . . . . . . . . . . . . . . . .</div>
+                  </div>
+                  <div class="r-sampel-ttd-col">
+                    <div><br>Kepala Sekolah,</div>
+                    <div style="margin-top:48px">
+                      <span class="r-sampel-ttd-name r-sig-name">Uswatun Aisah, M.Pd., Gr.</span>
+                      <span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span>
+                    </div>
+                  </div>
+                  <div class="r-sampel-ttd-col">
+                    <div>Sidoarjo, 20 Juni 2026<br>Wali kelas,</div>
+                    <div style="margin-top:48px">
+                      <span class="r-sampel-ttd-name r-sig-name">Rif Atul Mahbubah, S.Ag.</span>
+                      <span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span>
+                    </div>
+                  </div>
+                </footer>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </article>
+  </div>
+
+  <script>
+    (function () {
+      var cb = document.getElementById('toggle-ttd');
+      var root = document.getElementById('sheet-root');
+      if (cb && root) {
+        cb.addEventListener('change', function () {
+          root.classList.toggle('sig-hidden', !cb.checked);
+        });
+      }
+      var cbKok = document.getElementById('toggle-kokurikuler');
+      var kokSec = document.getElementById('kokurikuler-section');
+      if (cbKok && kokSec) {
+        cbKok.addEventListener('change', function () {
+          kokSec.style.display = cbKok.checked ? '' : 'none';
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

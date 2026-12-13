@@ -25,7 +25,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="css/app.css?v=2.2.0">
+    <link rel="stylesheet" href="css/app.css">
     <script>(function () { try { var t = localStorage.getItem('erapor_theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (_) { } })();</script>
 
     <!-- ================= PENJAGA KETERGANTUNGAN CDN =================
@@ -137,7 +137,6 @@
     <div id="appLoadingOverlay" class="app-loading-overlay" role="status" aria-live="polite">
         <img src="assets/logo-dafi.png" alt="Logo DAFI" class="app-loading-logo" onerror="this.style.display='none'">
         <div class="app-loading-mark">eRAPOR <span>DAFI</span></div>
-        <div class="app-loading-version">Versi 2.2.0 · Kurikulum Merdeka</div>
         <div class="app-loading-spinner" aria-hidden="true"></div>
         <div class="app-loading-status" id="appLoadingStatus">Menyiapkan aplikasi...</div>
     </div>
@@ -190,7 +189,7 @@
                             placeholder="Masukkan password" autocomplete="current-password">
                         <button type="button" id="toggle-login-password" aria-label="Tampilkan password"
                             aria-pressed="false"
-                            class="icon-btn absolute inset-y-0 right-0 h-full w-11 rounded-l-none rounded-r-[.625rem]">
+                            class="icon-btn absolute inset-y-0 right-0 h-full w-11 rounded-l-none rounded-r-[8px]">
                             <i class="fas fa-eye" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -199,7 +198,6 @@
                     MASUK
                 </button>
             </form>
-            <p class="text-center text-xs mt-4" style="color:var(--ink-3);font-family:var(--font-mono)">eRapor DAFI v2.2.0 · Kurikulum Merdeka</p>
         </div>
     </div>
 
@@ -211,7 +209,7 @@
             <div class="auth-mark animate-pulse-slow" aria-hidden="true"><i class="fas fa-circle-notch fa-spin"></i>
             </div>
             <h1 class="auth-title">Menyiapkan <span>Aplikasi</span></h1>
-            <p class="auth-sub">Memuat data Anda — ini hanya sekali per sesi.</p>
+            <p class="auth-sub">Memuat data sesi Anda…</p>
 
             <ol id="boot-steps" class="boot-steps" role="status" aria-live="polite">
                 <li class="boot-step" data-boot-step="session"><span class="boot-dot" aria-hidden="true"></span><span
@@ -232,7 +230,7 @@
         <div class="auth-card">
             <div class="auth-mark" aria-hidden="true"><i class="fas fa-shield-halved"></i></div>
             <h1 class="auth-title">Ganti Password</h1>
-            <p class="auth-note">Untuk keamanan, kamu diminta membuat password baru.
+            <p class="auth-note">Untuk keamanan, Anda diminta membuat password baru.
                 Masukkan password lama terlebih dahulu.</p>
 
             <form class="space-y-4" onsubmit="event.preventDefault(); submitPasswordReset();">
@@ -275,7 +273,7 @@
     <!-- ================= APP ================= -->
     <div id="app-view" class="flex overflow-hidden hidden">
         <!-- Overlay drawer (mobile) -->
-        <div id="mobile-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-30 hidden md:hidden"
+        <div id="mobile-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-30 hidden md:hidden"
             data-action="toggleSidebar" aria-hidden="true"></div>
 
         <!-- SIDEBAR KIRI (Merah Logo DAFI di Desktop, Drawer di Mobile) -->
@@ -323,7 +321,6 @@
                 <button type="button" data-action="logout" class="logout-btn" title="Keluar dari aplikasi">
                     <i class="fas fa-sign-out-alt" aria-hidden="true"></i> <span>Keluar</span>
                 </button>
-                <div class="sidebar-version" title="Versi Aplikasi">eRapor DAFI v2.2.0</div>
             </div>
         </aside>
 
@@ -332,7 +329,7 @@
             <!-- Banner Admin saat Mode Pemeliharaan Aktif -->
             <div id="mnt-admin-banner" class="mnt-admin-banner hidden" role="status">
                 <span><i class="fas fa-screwdriver-wrench mr-1.5" aria-hidden="true"></i> Mode Pemeliharaan AKTIF —
-                    Akses Guru, Wali Kelas &amp; Waka ditutup (Portal Ortu tetap terbuka).</span>
+                    Akses Guru, Wali Kelas &amp; Waka ditutup · Portal Orang Tua tetap terbuka.</span>
                 <button type="button" data-action="openMaintenanceSettings" class="btn-secondary btn-xs">Kelola
                     Pemeliharaan</button>
             </div>
@@ -474,8 +471,7 @@
                     <div class="card-shadow">
                         <div class="section-head">
                             <h4>Input Capaian Kompetensi</h4>
-                            <span class="hint">Pisahkan pengisian Tengah Semester (STS · maks. 25 kata) &amp; Akhir
-                                Semester (SAS · maks. 30 kata)</span>
+                            <span class="hint">Tengah Semester (STS · maks. 25 kata) &amp; Akhir Semester (SAS · maks. 30 kata)</span>
                         </div>
 
                         <div id="c-ro-notice" class="callout hidden mb-3" role="status" aria-live="polite"></div>
@@ -537,9 +533,9 @@
                             </div>
                             <p id="c-form-hint" class="hint mb-3">Maks. 25 kata per deskripsi</p>
                             <div id="c-btq-hint" class="callout hidden mb-3">
-                                Mata pelajaran <b>BTQ</b> terhubung dengan modul <b>Capaian Hafalan (Tahfidz)</b>.
-                                Simpan materi umum tajwid/makhraj di sini; catatan jumlah hafalan &amp; tashih per
-                                santri akan digabung otomatis di menu <b>Capaian Tahfidz</b>.
+                                Mata pelajaran <b>BTQ</b> terhubung dengan modul <b>Capaian Hafalan</b>. Simpan
+                                materi umum di sini; jumlah hafalan &amp; tashih santri akan digabung otomatis dari
+                                menu <b>Capaian Tahfidz</b>.
                             </div>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                 <div><label for="c-kelas" class="field-label">Kelas</label><select id="c-kelas"
@@ -555,7 +551,7 @@
                             </div>
 
                             <div id="c-sts-pane" class="subpanel-card mb-3">
-                                <div class="flex items-center justify-between gap-2 mb-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                                     <label for="c-text" class="field-label mb-0">Deskripsi Tengah Semester (STS)</label>
                                     <span id="c-count" class="badge badge-neutral" aria-live="polite">0/25 kata</span>
                                 </div>
@@ -577,8 +573,7 @@
                             <div id="c-sas-pane" class="subpanel-card mb-3 hidden">
                                 <div id="c-sas-ref-box" class="callout mb-3">
                                     <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                        <span class="font-bold text-xs">Referensi Deskripsi STS Tersimpan
-                                            (Terkunci):</span>
+                                        <span class="font-bold text-xs">Referensi Deskripsi STS Tersimpan:</span>
                                         <button type="button" id="btn-c-copy-sts" data-action="copyStsToSas"
                                             class="btn-secondary btn-xs ro-hide"
                                             title="Salin deskripsi STS ke SAS sebagai dasar"><i class="fas fa-copy mr-1"
@@ -612,7 +607,7 @@
                                     title="Bersihkan formulir" aria-label="Bersihkan formulir"><i class="fas fa-eraser"
                                         aria-hidden="true"></i></button>
                                 <button type="button" data-action="saveCapaian" class="btn-primary"><i
-                                        class="fas fa-save mr-2" aria-hidden="true"></i> Simpan ke Tabel</button>
+                                        class="fas fa-save mr-2" aria-hidden="true"></i> Simpan Capaian</button>
                             </div>
                             <div id="c-status" role="status" aria-live="polite"
                                 class="mt-2 text-right text-sm font-bold min-h-[1.25rem]"></div>
@@ -625,7 +620,7 @@
                     <div class="card-shadow">
                         <div class="section-head">
                             <h4>Input Nilai Akademik</h4>
-                            <span id="n-dirty" class="hint" aria-live="polite">Semua perubahan tersimpan</span>
+                            <span id="n-dirty" class="hint" role="status" aria-live="polite">Semua perubahan tersimpan</span>
                         </div>
 
                         <div class="tabs" id="n-doc-tabs" role="tablist" aria-label="Pilih periode evaluasi nilai">
@@ -663,7 +658,7 @@
                             <div id="n-kpi-strip" class="kpi-strip hidden"></div>
                             <p id="n-formula-hint" class="callout hidden mb-4"></p>
                             <div id="n-draft-banner"
-                                class="callout hidden mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ro-hide">
+                                class="callout draft-banner hidden mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ro-hide">
                                 <span id="n-draft-text">Ditemukan draft perubahan nilai yang belum tersimpan di
                                     server.</span>
                                 <div class="flex gap-2">
@@ -677,16 +672,15 @@
                                 <div class="empty-state">Pilih filter di atas untuk memuat data.</div>
                             </div>
                             <p class="text-xs text-gray-500 mb-2 ro-hide">Tips: <kbd
-                                    class="bg-gray-100 px-1 rounded">Enter</kbd> pindah ke bawah, <kbd
-                                    class="bg-gray-100 px-1 rounded">Shift+Enter</kbd> ke atas, <kbd
-                                    class="bg-gray-100 px-1 rounded">Ctrl+S</kbd> simpan. Nilai 0–100 (0 dihitung sah;
-                                boleh desimal; kolom SAS opsional untuk Akhir Semester).</p>
+                                    class="bg-gray-100 px-1 rounded">Enter</kbd> baris bawah · <kbd
+                                    class="bg-gray-100 px-1 rounded">Shift+Enter</kbd> baris atas · <kbd
+                                    class="bg-gray-100 px-1 rounded">Ctrl+S</kbd> simpan. Nilai 0–100 (boleh desimal;
+                                SAS opsional pada Akhir Semester).</p>
                             <div class="save-toolbar ro-hide">
                                 <span class="save-hint"><kbd>Ctrl</kbd> + <kbd>S</kbd> untuk menyimpan</span>
                                 <span id="n-status-m" role="status" aria-live="polite" class="text-sm font-bold"></span>
                                 <button type="button" data-action="saveNilaiManual" class="btn-primary"><i
-                                        class="fas fa-cloud-upload-alt mr-2" aria-hidden="true"></i> Simpan Nilai
-                                    Server</button>
+                                        class="fas fa-cloud-upload-alt mr-2" aria-hidden="true"></i> Simpan Nilai</button>
                             </div>
                         </div>
 
@@ -721,6 +715,7 @@
                             <h4>Absensi, Sikap &amp; Catatan Wali</h4>
                             <span id="dirty-absen" class="hint" role="status" aria-live="polite">Tersimpan</span>
                         </div>
+                        <div id="a-ro-notice" class="callout hidden mb-3" role="status" aria-live="polite"></div>
                         <div class="filter-bar">
                             <div class="grid grid-cols-1 gap-4">
                                 <div><label for="a-kelas" class="field-label">Kelas</label><select id="a-kelas"
@@ -821,8 +816,7 @@
 
                         <div class="filter-bar">
                             <div class="grid grid-cols-1 gap-4">
-                                <div><label for="e-kelas" class="field-label">Kelas (Pantau / Isi Nilai Ekstra
-                                        Siswa)</label><select id="e-kelas" class="input-field"></select></div>
+                                <div><label for="e-kelas" class="field-label">Kelas</label><select id="e-kelas" class="input-field"></select></div>
                                 <div class="hidden"><label for="e-sem"
                                         class="field-label sr-only">Semester</label><select id="e-sem"
                                         class="input-field period-field"></select></div>
@@ -845,13 +839,12 @@
                     <div class="card-shadow">
                         <div class="section-head">
                             <h4>Capaian Hafalan (Tahfidz Santri · Mapel BTQ)</h4>
-                            <span class="hint">Capaian individu santri · otomatis digabung ke deskripsi rapor BTQ</span>
+                            <span class="hint">Otomatis digabung ke deskripsi rapor BTQ</span>
                         </div>
+                        <div id="t-ro-notice" class="callout hidden mb-3" role="status" aria-live="polite"></div>
                         <div class="callout mb-4">
-                            Isi <b>Jumlah Hafalan</b> (contoh: <code>1 Juz dan 4 halaman</code>) dan <b>Sudah
-                                Tertashih</b> (contoh: <code>1 Juz</code>). Di rapor mata pelajaran BTQ otomatis
-                            tertulis: <i>&ldquo;..., mempunyai hafalan [Jumlah Hafalan] dan sudah tertashih [Sudah
-                                Tertashih]&rdquo;</i>.
+                            Isi <b>Jumlah Hafalan</b> (mis. <code>1 Juz dan 4 halaman</code>) dan <b>Sudah Tertashih</b>
+                            (mis. <code>1 Juz</code>). Keduanya otomatis digabung ke deskripsi mata pelajaran BTQ.
                         </div>
                         <div class="filter-bar">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -934,8 +927,7 @@
                                         mengisi nilai</span>
                                 </div>
                                 <div class="subpanel-card mb-4" id="k-preset-panel">
-                                    <label for="k-program-select" class="field-label">Pilih Mudah dari Program
-                                        Kokurikuler Sekolah / Panduan Kemendikdasmen</label>
+                                    <label for="k-program-select" class="field-label">Pilih Program Kokurikuler</label>
                                     <div class="flex flex-col sm:flex-row gap-2">
                                         <select id="k-program-select" class="input-field flex-1"></select>
                                         <button type="button" data-action="applyKokurikulerPreset"
@@ -943,8 +935,7 @@
                                                 aria-hidden="true"></i> Muat ke Form</button>
                                     </div>
                                     <div id="k-program-status-hint" class="text-xs text-gray-500 mt-1.5">Pilih program
-                                        tersimpan atau standar Kurikulum Merdeka 2025 lalu centang kelas yang
-                                        melaluinya.</div>
+                                        tersimpan atau standar Kurikulum Merdeka, lalu centang kelas sasaran.</div>
                                 </div>
                                 <input type="hidden" id="k-edit-id" value="">
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
@@ -996,8 +987,8 @@
                             <div id="k-score-card" class="filter-bar">
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
                                     <h4 class="text-subhead">Penilaian Dimensi &amp; Deskripsi Siswa</h4>
-                                    <span id="k-skala-hint" class="hint">Skala Kemendikdasmen 2025: Mulai Berkembang ·
-                                        Berkembang · Cakap (Standar SMP) · Mahir</span>
+                                    <span id="k-skala-hint" class="hint">Skala Penilaian: Mulai Berkembang ·
+                                        Berkembang · Cakap · Mahir</span>
                                 </div>
                                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
                                     <div>
@@ -1046,15 +1037,8 @@
                                         rapor</span>
                                 </div>
                                 <p class="callout mb-4">
-                                    Narasi disimpan per <b>judul program</b>, jadi satu program yang dipakai banyak
-                                    kelas cukup ditulis sekali.
-                                    Predikat tiap murid dipilih otomatis dari nilai dimensi yang paling banyak muncul
-                                    (modus).
-                                    Gunakan <code>{{aspek}}</code> untuk daftar dimensi yang dinilai,
-                                    <code>{{tema}}</code>, <code>{{tujuan}}</code>, dan <code>{{judul}}</code>.
-                                    Kalimat saran digabung otomatis: tahap tertinggi (<i>Mahir / Sudah Berkembang</i>)
-                                    memakai gaya perintah (“Pertahankan…”), sedangkan tiga tahap lain memakai awalan “Ke
-                                    depan, murid…”.
+                                    Narasi disimpan per <b>judul program</b> dan dipilih otomatis sesuai predikat terbanyak murid.
+                                    Gunakan placeholder <code>{{aspek}}</code>, <code>{{tema}}</code>, <code>{{tujuan}}</code>, dan <code>{{judul}}</code> bila diperlukan.
                                     Kosongkan keempat tahap untuk kembali memakai kalimat bawaan.
                                 </p>
                                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
@@ -1138,8 +1122,8 @@
                         </div>
                         <div id="p-cetak" class="rapor-panel">
                             <div class="section-head">
-                                <h4>Cetak Rapor HTML / PDF</h4>
-                                <span class="hint">Format siap print A4 langsung di browser (tanpa Google Docs)</span>
+                                <h4>Cetak Rapor</h4>
+                                <span class="hint">Format A4 siap cetak atau simpan PDF</span>
                             </div>
                             <div class="filter-bar">
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1172,12 +1156,11 @@
                         <div id="p-arsip" class="rapor-panel">
                             <div class="section-head">
                                 <h4>Arsip Periode Lama</h4>
-                                <span class="hint">Hanya baca · tidak ada input yang bisa diubah</span>
+                                <span class="hint">Hanya baca · pilih semester terdahulu</span>
                             </div>
                             <div class="callout mb-4">
-                                Periode di bawah dipilih bebas (semua semester/tahun ajaran yang pernah berisi data).
-                                <b>Tidak ada data yang bisa diubah dari halaman ini</b> — untuk menulis, gunakan
-                                halaman input dengan periode aktif.
+                                Halaman ini menampilkan data semester terdahulu sebagai arsip <b>hanya baca</b>.
+                                Gunakan halaman input aktif untuk mengubah data semester berjalan.
                             </div>
                             <div class="filter-bar">
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1214,7 +1197,7 @@
                             <div id="ar-print-card">
                                 <div class="section-head mt-6">
                                     <h4>Cetak Rapor Arsip</h4>
-                                    <span class="hint">PDF baru ke Drive — data rapor tidak diubah</span>
+                                    <span class="hint">Format A4 siap cetak · data arsip tidak berubah</span>
                                 </div>
                                 <div class="filter-bar">
                                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1248,9 +1231,8 @@
                                     WhatsApp</span>
                             </div>
                             <div class="callout mb-4">
-                                Setiap siswa memiliki tautan rahasia unik (64 karakter) yang langsung membuka rapor,
-                                grafik nilai, dan refleksi pribadi tanpa login. Gunakan tombol <b>Reset</b> bila link
-                                lama bocor.
+                                Setiap siswa memiliki tautan privat untuk melihat rapor, grafik nilai, dan refleksi
+                                pribadi tanpa login. Gunakan tombol <b>Reset</b> bila tautan perlu diperbarui.
                             </div>
                             <div class="filter-bar">
                                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1300,7 +1282,7 @@
                     <div class="card-shadow">
                         <div class="section-head">
                             <h4>Buku Induk, Transkrip Nilai (TNR) &amp; Grafik Perkembangan</h4>
-                            <span class="hint">Rekam akademik lintas semester · cetak HTML A4 &amp; ekspor Excel</span>
+                            <span class="hint">Rekam akademik lintas semester · cetak A4 &amp; ekspor Excel</span>
                         </div>
                         <div class="filter-bar">
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1354,8 +1336,8 @@
                             <div>
                                 <div class="section-head" style="padding-bottom:.5rem;margin-bottom:.65rem">
                                     <h4 class="text-subhead">Matriks Nilai Rapor &amp; Transkrip Per Semester</h4>
-                                    <span class="hint">Setiap semester dihitung menggunakan bobot periode
-                                        historisnya</span>
+                                    <span class="hint">Setiap semester dihitung sesuai bobot nilai masing-masing
+                                        periode</span>
                                 </div>
                                 <div class="table-wrap induk-matrix-wrap">
                                     <table class="data-table">
@@ -1395,13 +1377,13 @@
                     <div class="card-shadow">
                         <div class="section-head">
                             <h4>Pantau Kelengkapan &amp; Kualitas Data</h4>
-                            <span class="hint">Admin · Waka Kurikulum</span>
+                            <span class="hint">Pantau leger nilai, capaian kompetensi, dan kaidah penulisan</span>
                         </div>
                         <div class="tabs" role="tablist" aria-label="Kategori pemantauan">
                             <button type="button" role="tab" aria-selected="true" id="mon-tab-leger" class="tab">Leger
                                 &amp; Kesiapan</button>
                             <button type="button" role="tab" aria-selected="false" id="mon-tab-capaian"
-                                class="tab">Tracking Capaian (STS/SAS)</button>
+                                class="tab">Progres Capaian (STS/SAS)</button>
                             <button type="button" role="tab" aria-selected="false" id="mon-tab-kaidah" class="tab">Audit
                                 Kaidah</button>
                         </div>
@@ -1600,7 +1582,7 @@
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
                                     <h4 class="text-subhead">Link Portal Siswa &amp; Orang Tua (Tanpa Login)</h4>
                                     <span class="hint">Ikuti filter kelas di atas · salin link WhatsApp · aktif/reset
-                                        token unik</span>
+                                        tautan unik</span>
                                 </div>
                                 <div class="flex flex-wrap gap-2 mb-3">
                                     <button type="button" data-action="loadAdminPortalLinks" class="btn-secondary"><i
@@ -1644,8 +1626,7 @@
                 <div id="p-akun" class="page-section hidden">
                     <div class="card-shadow">
                         <div class="section-head">
-                            <h4>Akun, Multi-Role &amp; Sistem</h4><span class="hint">Daftar akun · kelola multi-tugas ·
-                                gabung duplikat · reset · audit log</span>
+                            <h4>Akun, Multi-Role &amp; Sistem</h4><span class="hint">Kelola akun · multi-peran · reset password · audit log</span>
                         </div>
                         <div class="tabs" role="tablist" aria-label="Submenu akun dan sistem">
                             <button type="button" role="tab" aria-selected="true" id="akun-tab-list" class="tab">Daftar
@@ -1662,7 +1643,7 @@
 
                         <div id="view-akun-list">
                             <div class="mb-3">
-                                <label for="ak-search" class="field-label">Cari Akun (Username / Nama / Role)</label>
+                                <label for="ak-search" class="field-label">Cari Akun (Username / Nama / Peran)</label>
                                 <input type="search" id="ak-search" class="input-field"
                                     placeholder="Ketik untuk menyaring daftar akun…">
                             </div>
@@ -1814,7 +1795,7 @@
                                     <button type="button" data-action="loadAuditLogs" class="btn-secondary"><i
                                             class="fas fa-history mr-2" aria-hidden="true"></i> Muat Audit Log</button>
                                 </div>
-                                <div id="sys-readiness-area" class="hidden mt-4"></div>
+                                <div id="sys-readiness-area" class="hidden mt-4" role="status" aria-live="polite"></div>
                                 <div id="audit-log-wrap" class="table-wrap hidden mt-4" style="max-height:20rem">
                                     <table class="data-table">
                                         <thead>
@@ -1839,7 +1820,7 @@
                 <div id="p-plotting" class="page-section hidden">
                     <div class="card-shadow">
                         <div class="section-head">
-                            <h4>Penugasan &amp; Master Data</h4><span class="hint">Plotting guru · mata pelajaran &amp;
+                            <h4>Penugasan &amp; Master Data</h4><span class="hint">Penugasan guru · mata pelajaran &amp;
                                 KKM · ekstrakurikuler</span>
                         </div>
                         <div class="tabs" role="tablist" aria-label="Kategori penugasan dan master data">
@@ -1977,7 +1958,7 @@
                                     <div class="sm:col-span-2"><label for="ex-deskripsi" class="field-label">Deskripsi
                                             Standar Ekstrakurikuler</label><input type="text" id="ex-deskripsi"
                                             class="input-field" maxlength="300"
-                                            placeholder="cth: Aktif mengikuti kegiatan kepramukaan dengan disiplin dan tangkas.">
+                                            placeholder="mis. Aktif mengikuti kegiatan kepramukaan dengan disiplin dan tangkas.">
                                     </div>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 mt-4 justify-end">
@@ -2038,8 +2019,8 @@
                             <div class="filter-bar">
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
                                     <h4 class="text-subhead">Mode Pemeliharaan (Maintenance)</h4>
-                                    <span class="hint">Blokir akses Guru/Wali/Waka dengan layar poster 1.png · Admin
-                                        &amp; Operator tetap masuk</span>
+                                    <span class="hint">Blokir sementara akses Guru, Wali Kelas &amp; Waka · Admin &amp;
+                                        Operator tetap masuk</span>
                                 </div>
                                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <div>
@@ -2057,8 +2038,8 @@
                                     </div>
                                 </div>
                                 <p class="callout mt-3">Saat mode pemeliharaan aktif, Guru Mapel, Wali Kelas, dan Waka
-                                    melihat layar <b>Wait! Man Shabara Zhafira</b> dan ditolak mengubah data oleh
-                                    server. <b>Portal Orang Tua tetap terbuka.</b></p>
+                                    melihat layar pemberitahuan pemeliharaan dan tidak dapat mengubah data. <b>Portal
+                                        Orang Tua tetap terbuka.</b></p>
                                 <div class="flex flex-wrap items-center justify-between gap-3">
                                     <span id="mnt-set-status" role="status" aria-live="polite"
                                         class="text-sm font-bold"></span>
@@ -2126,21 +2107,21 @@
                                         </select>
                                     </div>
                                     <div id="set-sikap-wrap"><label for="set-enable-sikap" class="field-label">Tampilkan
-                                            Penilaian Sikap (Admin)</label>
+                                            Penilaian Sikap</label>
                                         <select id="set-enable-sikap" class="input-field">
                                             <option value="true">Tampilkan Sikap Spiritual &amp; Sosial</option>
                                             <option value="false">Sembunyikan Penilaian Sikap</option>
                                         </select>
                                     </div>
                                     <div id="set-kok-wrap"><label for="set-enable-kokurikuler"
-                                            class="field-label">Tampilkan Kokurikuler (Admin)</label>
+                                            class="field-label">Tampilkan Kokurikuler</label>
                                         <select id="set-enable-kokurikuler" class="input-field">
                                             <option value="true">Tampilkan Kokurikuler &amp; 8 Dimensi</option>
                                             <option value="false">Sembunyikan Kokurikuler</option>
                                         </select>
                                     </div>
                                     <div id="set-skala-kok-wrap"><label for="set-skala-kokurikuler"
-                                            class="field-label">Penamaan Skala Kokurikuler (Admin)</label>
+                                            class="field-label">Penamaan Skala Kokurikuler</label>
                                         <select id="set-skala-kokurikuler" class="input-field"
                                             title="Hanya label yang berubah — nilai yang sudah tersimpan tetap terbaca pada tahap yang sama">
                                             <option value="KEMENDIKDASMEN">Kemendikdasmen 2025: Mulai Berkembang ·
@@ -2248,9 +2229,9 @@
                 <button type="button" id="portal-theme-toggle" data-action="toggleTheme" class="theme-pill"
                     title="Ganti tema Terang / Gelap" aria-label="Ganti tema Terang atau Gelap"
                     style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);color:#fff">
-                    <i class="fas fa-moon" aria-hidden="true"></i> <span>Tema Gelap</span>
+                    <i class="fas fa-moon" aria-hidden="true"></i> <span>Mode Gelap</span>
                 </button>
-                <span class="badge badge-warn">Akses Link Privat</span>
+                <span class="badge badge-warn">Tautan Privat</span>
             </div>
         </header>
 
@@ -2396,8 +2377,8 @@
         <div id="html-print-sheets" class="html-print-sheets"></div>
     </div>
 
-    <script src="js/api.js?v=2.2.0"></script>
-    <script src="js/app.js?v=2.2.0"></script>
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
 </body>
 
 </html>

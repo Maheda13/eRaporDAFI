@@ -493,15 +493,6 @@ h1, h2, h3, h4, h5, .brand, .auth-title, .hero-title, .text-subhead {
 }
 .logout-btn:hover { border-color: #FFFFFF; color: #D40D15; background: #FFFFFF; }
 .logout-btn:active { transform: scale(0.97); }
-.sidebar-version {
-  margin-top: .45rem; text-align: center;
-  font-family: var(--font-mono); font-size: .68rem; font-weight: 500;
-  color: rgba(255, 255, 255, 0.72); letter-spacing: .04em;
-}
-.app-loading-version {
-  font-family: var(--font-mono); font-size: .74rem; font-weight: 600;
-  color: rgba(255, 255, 255, 0.78); letter-spacing: .06em; margin-top: -.25rem;
-}
 
 /* Collapsed Sidebar (Desktop) */
 @media (min-width: 768px) {
@@ -511,8 +502,7 @@ h1, h2, h3, h4, h5, .brand, .auth-title, .hero-title, .text-subhead {
   #sidebar.collapsed .sidebar-pass-btn,
   #sidebar.collapsed .nav-group-label,
   #sidebar.collapsed .nav-item span,
-  #sidebar.collapsed .logout-btn span,
-  #sidebar.collapsed .sidebar-version { display: none !important; }
+  #sidebar.collapsed .logout-btn span { display: none !important; }
   #sidebar.collapsed .sidebar-user { justify-content: center; padding: .65rem .4rem; }
   #sidebar.collapsed .nav-item {
     justify-content: center; padding: .7rem 0;
@@ -696,6 +686,9 @@ select.input-field {
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2358595B' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right .85rem center;
   padding-right: 2.2rem;
+}
+html[data-theme="dark"] select.input-field {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23CBD5E1' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
 }
 textarea.input-field { height: auto; min-height: 6.5rem; padding: .75rem .9rem; resize: vertical; }
 
@@ -1521,19 +1514,24 @@ table.r-print-table tr { break-inside: avoid; page-break-inside: avoid; }
 .rp-role-btn:hover .rp-role-arrow { color: var(--red); transform: translateX(3px); }
 .topbar-role-select {
   font-family: var(--font-body); font-size: .8125rem; font-weight: 700;
+  max-width: 100%; text-overflow: ellipsis;
   padding: .38rem 1.75rem .38rem .78rem; border-radius: 999px;
   border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink);
   cursor: pointer; appearance: none;
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748B' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right .65rem center;
 }
+html[data-theme="dark"] .topbar-role-select {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 12 8'%3E%3Cpath fill='%23CBD5E1' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+}
 .topbar-role-select:hover, .topbar-role-select:focus { border-color: var(--red); outline: none; }
 
 .mnt-admin-banner {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem;
-  background: var(--red-dark); color: #FFFFFF; font-size: .84rem; font-weight: 600;
+  background: #B91C1C; color: #FFFFFF; font-size: .84rem; font-weight: 600;
   padding: .55rem 1.25rem; z-index: 14; flex: none;
 }
+html[data-theme="dark"] .mnt-admin-banner { background: #991B1B; }
 .maintenance-shell {
   position: fixed; inset: 0; z-index: 9500; overflow: auto;
   background: #edecea; color: #2b3d4f;
@@ -1602,8 +1600,10 @@ html[data-theme="dark"] .bg-green-50 { background-color: var(--mint-soft) !impor
 html[data-theme="dark"] .text-green-700 { color: var(--mint-ink) !important; }
 html[data-theme="dark"] .border-green-200 { border-color: var(--mint-border) !important; }
 html[data-theme="dark"] .bg-red-50 { background-color: var(--coral-soft) !important; border-color: var(--coral-border) !important; }
+html[data-theme="dark"] .text-red-600,
 html[data-theme="dark"] .text-red-700 { color: var(--coral-ink) !important; }
 html[data-theme="dark"] .border-red-200 { border-color: var(--coral-border) !important; }
+html[data-theme="dark"] .toast.toast-error { background: #991B1B; border-left-color: #FCA5A5; color: #FFFFFF; }
 html[data-theme="dark"] .bg-amber-50 { background-color: var(--amber-soft) !important; border-color: var(--amber-border) !important; }
 html[data-theme="dark"] .text-amber-700 { color: var(--amber-ink) !important; }
 html[data-theme="dark"] .bg-emerald-50 { background-color: var(--mint-soft) !important; border-color: var(--mint-border) !important; }

@@ -13,8 +13,7 @@
   // ---------------------------------------------------------------------------
   var CONFIG = {
     apiUrl: global.ERAPOR_API_URL || 'https://script.google.com/macros/s/AKfycbyKxMPOcHCuwGlDJ-qq4cw6yRNMKCG63rLjo5Z4ARYYGUM7vRll8cfAA7CiJEMFOal4FA/exec',
-    mode: 'direct', // 'direct' | 'proxy'
-    version: 'v2.2.0'
+    mode: 'direct' // 'direct' | 'proxy'
   };
 
   var TOKEN_KEY = 'rToken';   // token sesi — display convenience saja, bukan otoritas
@@ -63,7 +62,7 @@
     'getMyWorkbench', 'getNilaiEkstra', 'getKokurikulerData', 'getProgressSummary', 'getCapaianTracking',
     'previewKokurikulerNarasi',
     'getSiswaList', 'getAssignmentList', 'getMapelList', 'getCatatanWali',
-    'getPortalLinks', 'getTahfidzData',
+    'getPortalLinks', 'getPortalSiswaData', 'getTahfidzData',
     'getSystemReadiness', 'getAuditLogs'
   ];
   var READ_CACHE_TTL_ = 60000;
@@ -71,7 +70,13 @@
   var BOOT_CACHE_TTL_ = 15 * 60 * 1000;
   var BOOT_CACHE_NS_ = 'rBoot.1.';
   var inflight_ = Object.create(null);
+  var cacheEpoch_ = 0;
 
+  function tokenTag_(tok) {
+    var s = String(tok || ''), h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  }
   /** sessionStorage bisa melempar (private mode / quota) → nonaktifkan cache saja. */
   function cacheStore_() {
     try { return global.sessionStorage || null; } catch (_) { return null; }
@@ -80,7 +85,7 @@
     var role = (session.user && session.user.role) || '';
     var p = payload || {};
     var q = Object.keys(p).sort().map(function (k) { return k + '=' + String(p[k]); }).join('&');
-    return READ_CACHE_NS_ + session.token + '.' + role + '.' + action + '.' + q;
+    return READ_CACHE_NS_ + tokenTag_(session.token) + '.' + role + '.' + action + '.' + q;
   }
   function cacheGet_(key) {
     var st = cacheStore_(); if (!st) return undefined;
@@ -96,6 +101,8 @@
     try { st.setItem(key, JSON.stringify({ v: value, t: Date.now() })); } catch (_) { /* quota */ }
   }
   function clearReadCache_() {
+    cacheEpoch_++;
+    inflight_ = Object.create(null);
     var st = cacheStore_(); if (!st) return;
     try {
       var drop = [];
@@ -104,7 +111,7 @@
     } catch (_) { /* abaikan */ }
   }
   function bootCacheKey_(token) {
-    return BOOT_CACHE_NS_ + String(token || '').slice(0, 16);
+    return BOOT_CACHE_NS_ + tokenTag_(token);
   }
   function clearBootSnapshot_() {
     var st = cacheStore_(); if (!st) return;
@@ -118,10 +125,11 @@
     if (!session.token) return null;
     var st = cacheStore_(); if (!st) return null;
     var key = bootCacheKey_(session.token);
+    var tag = tokenTag_(session.token);
     try {
       var raw = st.getItem(key); if (!raw) return null;
       var o = JSON.parse(raw);
-      if (!o || o.token !== session.token || !o.user || !o.data || typeof o.t !== 'number' || Date.now() - o.t > BOOT_CACHE_TTL_) {
+      if (!o || o.tokenTag !== tag || !o.user || !o.data || typeof o.t !== 'number' || Date.now() - o.t > BOOT_CACHE_TTL_) {
         st.removeItem(key);
         return null;
       }
@@ -133,7 +141,7 @@
     var st = cacheStore_(); if (!st) return;
     try {
       st.setItem(bootCacheKey_(session.token), JSON.stringify({
-        token: session.token,
+        tokenTag: tokenTag_(session.token),
         user: snap.user,
         data: snap.data,
         stats: snap.stats || null,
@@ -152,8 +160,10 @@
     var nextToken = token || '';
     var nextUser = user || null;
     // Pergantian login/role harus melepas snapshot sesi sebelumnya dari tab.
-    if (session.token !== nextToken || JSON.stringify(session.user) !== JSON.stringify(nextUser)) clearReadCache_();
-    if (session.token !== nextToken) clearBootSnapshot_();
+    if (session.token !== nextToken || JSON.stringify(session.user) !== JSON.stringify(nextUser)) {
+      clearReadCache_();
+      clearBootSnapshot_();
+    }
     session.token = nextToken;
     session.user = nextUser;
     if (token) global.localStorage.setItem(TOKEN_KEY, token);
@@ -211,7 +221,11 @@
     // (mis. getDataNilaiInput saat membuka Input) TIDAK menghapus cache:
     // baca tidak memutasi data, jadi prefetch tetap berguna.
     // Dilakukan SETELAH auth lolos agar request gagal tak menghapus cache benar.
-    if (READ_ACTIONS.indexOf(action) < 0) clearReadCache_();
+    if (READ_ACTIONS.indexOf(action) < 0) {
+      clearReadCache_();
+      if (auth) clearBootSnapshot_();
+    }
+    var reqEpoch = cacheEpoch_;
 
     // Aksi terdaftar (baca murni) → pakai cache kalau masih hidup, atau gabung
     // request yang SEDANG berjalan (prefetch di latar belakang) supaya membuka
@@ -247,7 +261,7 @@
             throw makeError(parsed.error.code || 'UNKNOWN', parsed.error.message || 'Permintaan gagal.');
           }
           var result = parsed ? parsed.data : null;
-          if (cacheKey) cachePut_(cacheKey, result);
+          if (cacheKey && reqEpoch === cacheEpoch_) cachePut_(cacheKey, result);
           return result;
         });
       })
@@ -298,7 +312,7 @@
         return data;
       })
       .catch(function (err) {
-        handleAuthError(err);
+        if (!err || !err.isApiError) handleAuthError(err);
         if (opts.statusId) setStatus(opts.statusId, err.message, false);
         else if (!opts.silent) setStatus(null, err.message, false);
         return null;
@@ -347,7 +361,6 @@
     getUser: function () { return session.user; },
     makeError: makeError,
     config: CONFIG,
-    version: CONFIG.version,
     handleAuthError: handleAuthError
   };
 })(window);

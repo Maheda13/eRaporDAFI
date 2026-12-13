@@ -38,6 +38,15 @@
   let capaianSeq = 0;      // guard muat capaian: respons pilihan lama tak menimpa yang baru
   let kokurikulerSeq = 0;  // guard muat kokurikuler: cegah respons usang menimpa tabel
   let workbenchSeq = 0;    // guard muat kartu tugas: pemanggil bersaing tak menggandakan kartu
+  let absenSeq = 0;        // guard muat absensi / catatan wali
+  let ekstraSeq = 0;       // guard muat ekstrakurikuler
+  let tahfidzSeq = 0;      // guard muat capaian tahfidz
+  let siswaListSeq = 0;    // guard muat dropdown siswa rapor
+  let archiveSeq = 0;      // guard muat arsip & rapor arsip
+  let indukSeq = 0;        // guard muat buku induk
+  let monitorSeq = 0;      // guard muat monitoring leger & pelacakan capaian
+  let raporPreviewSeq = 0; // guard muat preview rapor aktif
+  let pendingWorkbenchMode = null; // mode STS/SAS yang dipilih dari kartu tugas dashboard
   let activeRaporTab = 'aktif';   // tab rapor yang sedang aktif ('aktif'|'arsip')
   let activeAbsenTab = 'sia';     // tab absensi ('sia'|'catatan')
   let activePlotTab = 'asg';      // tab penugasan ('asg'|'mapel'|'ekstra')
@@ -305,7 +314,15 @@
       fields: ['#e-table'],
       rowFields: { '#e-table': ['tr[data-n]', ['.e-kode', '.e-val']] },
       describe: parts => 'Kelas ' + (parts[2] || '-'),
-      onRestore: () => { loadEkstra(); }
+      onRestore: () => {
+        $$('#e-table .eks-entry').forEach(entry => {
+          const sel = entry.querySelector('.e-kode'), prevEl = entry.querySelector('.eks-desc-preview');
+          if (sel && prevEl) {
+            const desc = getEkstraMasterDesc(sel.value);
+            prevEl.textContent = desc || (sel.value ? '(Belum ada deskripsi standar)' : '-');
+          }
+        });
+      }
     },
     kokurikuler: {
       label: 'Penilaian Kokurikuler',
@@ -314,7 +331,7 @@
       fields: ['#k-table'],
       rowFields: { '#k-table': ['tr[data-nis]', ['.k-dim-val', '.k-desc']] },
       describe: parts => 'Kegiatan ' + (parts[3] || '-'),
-      onRestore: () => { renderKokurikulerScoreTable(); }
+      onRestore: () => {}
     },
     siswa: {
       label: 'Form Data Siswa',
@@ -351,6 +368,13 @@
       $$(rowSel, el).forEach(row => {
         const id = row.dataset.cwNis || row.dataset.n || row.dataset.nis || '';
         if (!id) return;
+        if (name === 'ekstra') {
+          rows[id] = Array.from(row.querySelectorAll('.eks-entry')).map(entry => ({
+            kode: entry.querySelector('.e-kode')?.value || '',
+            nilai: entry.querySelector('.e-val')?.value || ''
+          }));
+          return;
+        }
         const vals = {};
         cellSels.forEach(cs => {
           const inp = row.querySelector(cs);
@@ -460,6 +484,20 @@
         const id = row.dataset.cwNis || row.dataset.n || row.dataset.nis || '';
         const vals = rows[id];
         if (!vals) return;
+        if (name === 'ekstra' && Array.isArray(vals)) {
+          const listEl = row.querySelector('.eks-list');
+          if (listEl) {
+            listEl.innerHTML = (vals.length ? vals : [{ kode: '', nilai: '' }]).map(it => buildEkstraEntryHtml({ kodeEkstra: it.kode, nilai: it.nilai })).join('');
+            const entries = listEl.querySelectorAll('.eks-entry');
+            vals.forEach((it, idx) => {
+              if (!entries[idx]) return;
+              const kSel = entries[idx].querySelector('.e-kode'), vSel = entries[idx].querySelector('.e-val');
+              if (kSel && !kSel.disabled) kSel.value = it.kode || '';
+              if (vSel && !vSel.disabled) vSel.value = it.nilai || '';
+            });
+          }
+          return;
+        }
         Object.keys(vals).forEach(cs => {
           const inp = row.querySelector(cs);
           if (inp && !inp.disabled) inp.value = vals[cs];
@@ -567,7 +605,10 @@
    */
   async function draftConfirmLeave(name, what, selectEl) {
     const def = DRAFT_DEFS_[name];
-    if (!def || !draftDirty[name]) return true;
+    if (!def || !draftDirty[name]) {
+      delete draftPrevKey[name];
+      return true;
+    }
     // Nilai lama WAJIB diambil SEBELUM dialog dibuka. Saat dialog ditutup,
     // closeModalFocus() mengembalikan fokus ke elemen pemicu — itu memicu
     // focusin yang akan menimpa catatan selectPrev dengan nilai BARU. Tanpa
@@ -903,12 +944,6 @@
         badge.textContent = '';
       }
     }
-    // Arsip: defaultkan ke periode berbeda yang masih berisi data.
-    if (aktif && tersedia.length > 1 && $('#ar-sem')) {
-      const lain = tersedia.find(p => !(p.semester === aktif.semester && p.tahunAjaran === aktif.tahunAjaran));
-      const chosen = lain || tersedia[0];
-      $('#ar-sem').value = chosen.semester; $('#ar-thn').value = chosen.tahunAjaran;
-    }
     populateSettingsAndWeightForms();
   }
 
@@ -986,9 +1021,23 @@
     capaianFormLoadedKey = '';
     editingMapelOrigin = null;
     editingEkstraOrigin = null;
+    pendingWorkbenchCapaian = null;
+    pendingWorkbenchMode = null;
     nLastFilters = { k: '', m: '', s: '', t: '' };
     gradeDirty = false;
     pendingSave = false;
+    navSeq++; capaianSeq++; kokurikulerSeq++; workbenchSeq++; nilaiSeq++;
+    absenSeq++; ekstraSeq++; tahfidzSeq++; siswaListSeq++; archiveSeq++; indukSeq++; monitorSeq++; raporPreviewSeq++;
+    Object.keys(draftSaveTimers).forEach(k => { clearTimeout(draftSaveTimers[k]); delete draftSaveTimers[k]; });
+    Object.keys(draftDirty).forEach(k => { draftDirty[k] = false; });
+    Object.keys(draftBaseline_).forEach(k => { delete draftBaseline_[k]; });
+    Object.keys(draftPrevKey).forEach(k => { delete draftPrevKey[k]; });
+    Object.keys(selectPrev).forEach(k => { delete selectPrev[k]; });
+    Object.keys(selectStable).forEach(k => { delete selectStable[k]; });
+    Object.keys(DRAFT_DEFS_).forEach(k => {
+      $('#draft-banner-' + k)?.classList.add('hidden');
+      draftPaintIndicator(k);
+    });
     if (typeof window !== 'undefined') window.__PLOT_MAPEL = null;
     ['#dash-wali-alert', '#induk-result', '#r-preview', '#ar-preview', '#n-draft-banner', '#pr-preview', '#ak-temp-result', '#ak-new-result'].forEach(sel => $(sel)?.classList.add('hidden'));
     ['#n-table-area', '#a-table', '#cw-table', '#e-table', '#th-table', '#k-act-list', '#k-table', '#sum-area', '#m-table-head', '#m-table-body', '#s-area', '#prtl-adm-body', '#prtl-wali-body'].forEach(sel => {
@@ -1148,13 +1197,25 @@
       }
       if (id === 'a-kelas' || id === 'a-sem' || id === 'a-thn') {
         if (userGesture) {
-          // Halaman ini punya DUA tabel (absensi & catatan wali) di dua tab;
-          // keduanya harus bersih, bukan hanya tab yang sedang terlihat.
-          // Keduanya memakai keyParts yang sama, jadi kunci draft-nya identik.
-          const okAbsen = await draftConfirmLeave('absen', 'Ganti target absensi sekarang?', e.target);
-          if (!okAbsen) { return; }
-          const okCatatan = await draftConfirmLeave('catatan', 'Ganti target absensi sekarang?', e.target);
-          if (!okCatatan) { return; }
+          const activeKey = activeAbsenTab === 'catatan' ? 'catatan' : 'absen';
+          const otherKey = activeKey === 'catatan' ? 'absen' : 'catatan';
+          if (draftDirty.absen && draftDirty.catatan) {
+            // Simpan nilai lama terlebih dulu sebelum confirmBar mereset focusin
+            const prevVal = selectPrev[id] !== undefined ? selectPrev[id] : selectStable[id];
+            const okBoth = await confirmBar('Ada isian Absensi dan Catatan Wali yang belum disimpan. Ganti target absensi sekarang?', 'Tinggalkan');
+            if (!okBoth) {
+              if (prevVal !== undefined && prevVal !== '') { e.target.value = prevVal; selectPrev[id] = prevVal; selectStable[id] = prevVal; }
+              return;
+            }
+            const oldKey = draftPrevKey[otherKey] !== undefined ? draftPrevKey[otherKey] : draftPrevKey[activeKey];
+            draftDirty.absen = false; draftDirty.catatan = false;
+            draftStore('absen', oldKey); draftStore('catatan', oldKey);
+            delete draftPrevKey.absen; delete draftPrevKey.catatan;
+            draftPaintIndicator('absen');
+          } else {
+            if (!(await draftConfirmLeave(activeKey, 'Ganti target absensi sekarang?', e.target))) { return; }
+            if (!(await draftConfirmLeave(otherKey, 'Ganti target absensi sekarang?', e.target))) { return; }
+          }
           delete selectPrev[id];
           selectRemember($('#a-kelas')); selectRemember($('#a-sem')); selectRemember($('#a-thn'));
           if (activeAbsenTab === 'catatan') { await loadCatatanWali(); draftSetBaseline('catatan'); draftOfferRestore('catatan'); }
@@ -1195,19 +1256,23 @@
       // Guard sama seperti halaman lain: preselect boot tidak boleh memicu
       // muat daftar siswa halaman rapor yang belum dibuka (toast error saat login).
       if (id === 'r-kelas' && userGesture) {
+        raporPreviewSeq++;
         CURRENT_RAPOR_DATA = null; $('#r-preview')?.classList.add('hidden'); clearPrintResult('r-print-result');
         loadSiswa(e.target.value);
       }
       if ((id === 'r-siswa' || id === 'r-jenis') && userGesture) {
+        raporPreviewSeq++;
         CURRENT_RAPOR_DATA = null; $('#r-preview')?.classList.add('hidden'); clearPrintResult('r-print-result');
       }
       if ((id === 'c-sem' || id === 'c-thn') && userGesture) loadCapaian();
       if (id === 'm-kelas' || id === 'm-sem' || id === 'm-thn') { /* explicit button */ }
       if (id === 'ar-kelas' && userGesture) {
+        archiveSeq++;
         CURRENT_ARCHIVE_RAPOR_DATA = null; $('#ar-preview')?.classList.add('hidden'); clearPrintResult('ar-print-result');
         loadArchiveStudents(e.target.value);
       }
       if (['ar-sem', 'ar-thn', 'ar-r-siswa', 'ar-jenis'].includes(id) && userGesture) {
+        archiveSeq++;
         CURRENT_ARCHIVE_RAPOR_DATA = null; $('#ar-preview')?.classList.add('hidden'); clearPrintResult('ar-print-result');
         if (id === 'ar-sem' || id === 'ar-thn') { const ak = $('#ar-kelas')?.value; if (ak) loadArchiveStudents(ak); }
       }
@@ -1236,10 +1301,12 @@
         if (root) root.classList.toggle('sig-hidden', !e.target.checked);
       }
       if (id === 'induk-kelas' && userGesture) {
+        indukSeq++;
         CURRENT_JOURNEY_DATA = null; $('#induk-result')?.classList.add('hidden');
         loadIndukStudentsList();
       }
       if (id === 'induk-siswa' && userGesture) {
+        indukSeq++;
         CURRENT_JOURNEY_DATA = null; $('#induk-result')?.classList.add('hidden');
       }
       if (id === 'induk-chart-mapel' && CURRENT_JOURNEY_DATA) {
@@ -1254,7 +1321,7 @@
         const prevEl = entry && entry.querySelector('.eks-desc-preview');
         if (prevEl) {
           const desc = getEkstraMasterDesc(e.target.value);
-          prevEl.textContent = desc || (e.target.value ? '(Belum ada deskripsi standar dari Admin)' : '-');
+          prevEl.textContent = desc || (e.target.value ? '(Belum ada deskripsi standar)' : '-');
         }
       }
     });
@@ -1501,8 +1568,8 @@
   async function handleTopbarRoleChange(selectEl) {
     const nextRole = selectEl?.value || '';
     if (!USER || !nextRole || nextRole === USER.role) return;
-    if (gradeDirty && !pendingSave) {
-      const ok = await confirmBar('Ada perubahan nilai yang belum disimpan. Tetap beralih ke peran ' + nextRole + '?');
+    if ((gradeDirty || anyDraftDirty()) && !pendingSave) {
+      const ok = await confirmBar('Ada perubahan atau draf yang belum disimpan. Tetap beralih ke peran ' + nextRole + '?');
       if (!ok) { selectEl.value = USER.role; return; }
       gradeDirty = false;
       updateDirtyIndicator();
@@ -1561,6 +1628,11 @@
     const button = $('#reset-submit'); setBusy(button, true, 'Mengubah password…');
     try {
       const result = await api('resetPassword', { username, oldPassword, newPassword }, { auth: false });
+      if (result && result.roleSelectionRequired && result.pendingToken && Array.isArray(result.roles)) {
+        $('#reset-view').classList.add('hidden');
+        showRolePicker(result);
+        return;
+      }
       setSession(result.token, result.user); USER = result.user; enterApp(true);
     } catch (e) { status.textContent = e.message; }
     finally { setBusy(button, false); }
@@ -1693,6 +1765,28 @@
         }
       }
       if (ro) switchNilaiView('m');
+    }
+    if (pageId === 'p-absen') {
+      const box = $('#a-ro-notice');
+      if (box) {
+        if (ro && USER) {
+          box.textContent = 'Mode Baca Saja: Absensi, penilaian sikap, dan catatan wali diisi oleh Wali Kelas.';
+          box.classList.remove('hidden');
+        } else {
+          box.classList.add('hidden');
+        }
+      }
+    }
+    if (pageId === 'p-tahfidz') {
+      const box = $('#t-ro-notice');
+      if (box) {
+        if (ro && USER) {
+          box.textContent = 'Mode Baca Saja: Capaian hafalan & tashih santri diisi oleh Wali Kelas.';
+          box.classList.remove('hidden');
+        } else {
+          box.classList.add('hidden');
+        }
+      }
     }
     if (pageId === 'p-ekstra') {
       const box = $('#e-ro-notice');
@@ -1859,6 +1953,9 @@
     }
   }
   /** Validasi sesi & sinkronkan data master diam-diam tanpa memblokir UI setelah fast-boot. */
+  function currentActivePageId() {
+    return document.querySelector('.page-section:not(.hidden)')?.id || '';
+  }
   async function revalidateBootInBackground() {
     if (bgSyncRunning || !isAuthenticated()) return;
     bgSyncRunning = true;
@@ -1879,13 +1976,14 @@
         if (JSON.parse(prevUserJson).role !== USER.role) buildMenu(USER.role);
       }
       if (prevDataJson !== JSON.stringify(DATA) && !gradeDirty) {
+        const curPage = currentActivePageId();
         applyPeriods();
         syncPhaseMenus();
         buildMenu(USER.role);
         popDrops(true);
         promotionOptions();
-        if (activePage) applyPageReadOnlyUi(activePage);
-        if (activePage === 'p-pengaturan') populateSettingsAndWeightForms();
+        if (curPage) applyPageReadOnlyUi(curPage);
+        if (curPage === 'p-pengaturan') populateSettingsAndWeightForms();
       }
       if (LAST_STATS && !isTeacherRole(USER)) renderDashStats(LAST_STATS);
     } catch (e) {
@@ -1908,14 +2006,15 @@
       setSession(window.ERAPOR.getToken(), USER);
       DATA = res.initial;
       LAST_STATS = res.stats !== undefined ? res.stats : LAST_STATS;
+      const curPage = currentActivePageId();
       updateIdentityUi();
       applyPeriods();
       syncPhaseMenus();
       buildMenu(USER.role);
       popDrops(true);
       promotionOptions();
-      if (activePage) applyPageReadOnlyUi(activePage);
-      if (activePage === 'p-pengaturan') populateSettingsAndWeightForms();
+      if (curPage) applyPageReadOnlyUi(curPage);
+      if (curPage === 'p-pengaturan') populateSettingsAndWeightForms();
       if (LAST_STATS && !isTeacherRole(USER)) renderDashStats(LAST_STATS);
       saveBootCache();
       toast('Data master dan periode berhasil disegarkan.', true);
@@ -2138,19 +2237,19 @@
   /** Judul & subjudul per halaman — lebih berguna daripada id huruf kapital. */
   const PAGE_META = {
     'p-dashboard': ['Dashboard', 'Ringkasan kerja dan status hari ini'],
-    'p-capaian': ['Input Capaian', 'Pisahkan deskripsi capaian Tengah Semester (STS) & Akhir Semester (SAS)'],
-    'p-nilai': ['Input Nilai', 'Mode STS (UH + STS) & Mode SAS (STS & UH terisi terkunci; isi UH baru + SAS)'],
-    'p-status': ['Status Nilai', 'Kelengkapan nilai per kelas dan mata pelajaran — STS wajib dihitung terisi'],
+    'p-capaian': ['Input Capaian', 'Deskripsi capaian kompetensi per kelas dan mata pelajaran'],
+    'p-nilai': ['Input Nilai', 'Input nilai ulangan harian, STS, dan SAS per mata pelajaran'],
+    'p-status': ['Status Nilai', 'Kelengkapan nilai per kelas dan mata pelajaran'],
     'p-absen': ['Absensi & Sikap', 'Ketidakhadiran, catatan wali kelas, dan keputusan akhir tahun'],
-    'p-ekstra': ['Ekstrakurikuler', 'Nilai kegiatan ekstrakurikuler per siswa — periode aktif'],
-    'p-tahfidz': ['Capaian Tahfidz (BTQ)', 'Input jumlah hafalan & status tashih santri untuk otomatis muncul di deskripsi BTQ'],
-    'p-kokurikuler': ['Kokurikuler', 'Kegiatan & 8 Dimensi Profil Lulusan — periode aktif'],
-    'p-rapor': ['Rapor', 'Pratinjau, cetak HTML A4, arsip, dan link portal orang tua'],
-    'p-induk': ['Buku Induk & Transkrip', 'Rekam akademik lintas semester, grafik perkembangan, dan cetak TNR HTML A4'],
-    'p-monitor': ['Pantau Kelengkapan', 'Leger nilai seluruh siswa per kelas — siswa dihitung terisi jika STS valid'],
-    'p-siswa': ['Data Siswa', 'Kelola data siswa, promosi kelas, status kelulusan, dan link portal'],
-    'p-akun': ['Akun & Reset', 'Multi-role guru, gabung akun ganda, reset password, dan log audit'],
-    'p-plotting': ['Penugasan', 'Plotting mata pelajaran per kelas'],
+    'p-ekstra': ['Ekstrakurikuler', 'Jenis ekstrakurikuler, deskripsi standar, dan nilai siswa'],
+    'p-tahfidz': ['Capaian Tahfidz (BTQ)', 'Capaian hafalan & tashih santri untuk deskripsi rapor BTQ'],
+    'p-kokurikuler': ['Kokurikuler', 'Program kokurikuler & 8 Dimensi Profil Lulusan'],
+    'p-rapor': ['Rapor', 'Pratinjau, cetak rapor, arsip, dan link portal orang tua'],
+    'p-induk': ['Buku Induk & Transkrip', 'Rekam akademik lintas semester, grafik perkembangan, dan transkrip'],
+    'p-monitor': ['Pantau Kelengkapan', 'Leger nilai, progres capaian, dan pemeriksaan kaidah'],
+    'p-siswa': ['Data Siswa', 'Kelola data siswa, promosi kelas, kelulusan, dan link portal'],
+    'p-akun': ['Akun & Reset', 'Kelola akun multi-peran, penggabungan duplikat, dan reset password'],
+    'p-plotting': ['Penugasan & Master', 'Penugasan guru, mata pelajaran & KKM, serta ekstrakurikuler'],
     'p-pengaturan': ['Sekolah & Periode', 'Semester aktif, mode pemeliharaan, identitas sekolah, & bobot nilai'],
     'p-pass': ['Pengaturan Akun', 'Ganti password Anda']
   };
@@ -2205,9 +2304,17 @@
     }
     if (id === 'p-siswa') { switchSiswaTab(activeSiswaTab, true); loadSiswaList(); promotionOptions(); }
     if (id === 'p-nilai') {
+      const fromWorkbench = pendingWorkbenchMode && pendingWorkbenchMode.page === 'p-nilai';
+      const wbMode = fromWorkbench ? pendingWorkbenchMode.mode : null;
+      if (fromWorkbench) pendingWorkbenchMode = null;
       syncPhaseMenus();
+      if (wbMode === 'sts' || wbMode === 'sas') {
+        activeNilaiMode = wbMode;
+        $('#nilai-doc-sts')?.classList.toggle('hidden', wbMode !== 'sts');
+        $('#nilai-doc-sas')?.classList.toggle('hidden', wbMode !== 'sas');
+      }
       applyPageReadOnlyUi('p-nilai');
-      preselectNilai();
+      if (!fromWorkbench && !(wasOnNilai && gradeDirty)) preselectNilai();
       switchNilaiDocTab(activeNilaiMode, true);
       if (!(wasOnNilai && gradeDirty)) checkAndLoadNilai();
     }
@@ -2216,20 +2323,33 @@
     if (id === 'p-tahfidz') { applyPageReadOnlyUi('p-tahfidz'); loadTahfidz(); }
     if (id === 'p-kokurikuler') { applyPageReadOnlyUi('p-kokurikuler'); switchKokTab(activeKokTab, true); loadKokurikuler(); }
     if (id === 'p-capaian') {
+      const fromWbCap = !!(pendingWorkbenchCapaian && pendingWorkbenchCapaian.kelas && pendingWorkbenchCapaian.kode);
+      const wbCapMode = (pendingWorkbenchMode && pendingWorkbenchMode.page === 'p-capaian') ? pendingWorkbenchMode.mode : null;
+      if (pendingWorkbenchMode && pendingWorkbenchMode.page === 'p-capaian') pendingWorkbenchMode = null;
       syncPhaseMenus();
+      if (wbCapMode === 'sts' || wbCapMode === 'sas') {
+        activeCapaianTab = wbCapMode;
+        $('#cap-tab-sts')?.classList.toggle('hidden', wbCapMode !== 'sts');
+        $('#cap-tab-sas')?.classList.toggle('hidden', wbCapMode !== 'sas');
+      }
       applyPageReadOnlyUi('p-capaian');
-      preselectCapaian();
+      if (!fromWbCap) preselectCapaian();
       switchCapaianTab(activeCapaianTab, true);
       loadCapaian({ keepForm: pendingWorkbenchCapaian });
       pendingWorkbenchCapaian = null;
     }
-    if (id === 'p-status') loadStatus();
+    if (id === 'p-status') {
+      if ($('#s-sem')?.value && $('#s-thn')?.value) loadStatus();
+    }
     if (id === 'p-rapor') {
-      // Tab default sudah diset paintApp per role (Guru Mapel → arsip).
       switchRaporTab(activeRaporTab, true);
     }
     if (id === 'p-induk') initIndukPage();
-    if (id === 'p-monitor') { switchMonTab(activeMonTab, true); loadCapaianTracking(); loadMonitoring(); }
+    if (id === 'p-monitor') {
+      switchMonTab(activeMonTab, true);
+      loadCapaianTracking();
+      if ($('#m-kelas')?.value && $('#m-sem')?.value && $('#m-thn')?.value) loadMonitoring();
+    }
   }
   function switchKokTab(tab, silent) {
     activeKokTab = (tab === 'nilai' || tab === 'narasi') ? tab : 'kegiatan';
@@ -2258,8 +2378,12 @@
     $('#mon-tab-kaidah')?.setAttribute('aria-selected', String(activeMonTab === 'kaidah'));
     scheduleTabSync();
   }
-  function switchSiswaTab(tab, silent) {
-    activeSiswaTab = ['form', 'promo', 'portal'].indexOf(tab) >= 0 ? tab : 'list';
+  async function switchSiswaTab(tab, silent) {
+    const nextTab = ['form', 'promo', 'portal'].indexOf(tab) >= 0 ? tab : 'list';
+    if (!silent && nextTab !== activeSiswaTab && activeSiswaTab === 'form' && draftDirty.siswa) {
+      if (!(await draftConfirmLeave('siswa', 'Pindah tab sebelum menyimpan data siswa?'))) return;
+    }
+    activeSiswaTab = nextTab;
     $('#view-siswa-list')?.classList.toggle('hidden', activeSiswaTab !== 'list');
     $('#view-siswa-form')?.classList.toggle('hidden', activeSiswaTab !== 'form');
     $('#view-siswa-promo')?.classList.toggle('hidden', activeSiswaTab !== 'promo');
@@ -2271,6 +2395,8 @@
     scheduleTabSync();
     if (!silent && activeSiswaTab === 'form' && $('#w-nis')?.readOnly) {
       resetSiswaForm();
+    } else if (activeSiswaTab === 'form' && !draftBaseline_.siswa) {
+      draftSetBaseline('siswa');
     }
     if (!silent && activeSiswaTab === 'portal' && $('#prtl-adm-body') && $('#prtl-adm-body').dataset.loaded !== '1') {
       loadAdminPortalLinks();
@@ -2376,16 +2502,6 @@
       }
     }
   }
-  function preselectCapaian() {
-    const k = $('#c-kelas'), m = $('#c-mapel');
-    if (k && !k.value && k.options.length > 1) k.value = k.options[1].value;
-    if (k && k.value) {
-      if (!m || !m.value) {
-        updateSubjects(k.value, 'c-mapel');
-        if (m && m.options.length > 1) m.value = m.options[1].value;
-      }
-    }
-  }
   /** Ganti panel rapor (Periode Aktif | Arsip). Inisialisasi arsip dipanggil di sini. */
   function switchRaporTab(tab, silent) {
     if (tab === 'portal') activeRaporTab = 'portal';
@@ -2484,7 +2600,11 @@
       else if (mapelId) updateSubjects('', mapelId);
       if (mapelId && prevMapel) {
         const mEl = $('#' + mapelId);
-        if (mEl && Array.from(mEl.options || []).some(o => o.value === prevMapel)) mEl.value = prevMapel;
+        if (mEl && Array.from(mEl.options || []).some(o => o.value === prevMapel)) {
+          mEl.value = prevMapel;
+          selectRemember(mEl);
+          if (id === 'c-kelas') syncCapaianFormFromCache();
+        }
       }
     });
     populateStudentClassSelects(DATA.kelas || []);
@@ -2881,11 +3001,16 @@
   function openWorkbench(page, kelas, kode, mode) {
     const prefix = page === 'p-nilai' ? 'n' : 'c';
     const k = $('#' + prefix + '-kelas'), m = $('#' + prefix + '-mapel');
-    if (k) { k.value = kelas; updateSubjects(kelas, prefix + '-mapel'); }
-    if (m) m.value = kode;
-    if (page === 'p-nilai' && (mode === 'sts' || mode === 'sas')) activeNilaiMode = mode;
+    if (k) { k.value = kelas; updateSubjects(kelas, prefix + '-mapel'); selectRemember(k); }
+    if (m) { m.value = kode; selectRemember(m); }
+    if (mode === 'sts' || mode === 'sas') {
+      pendingWorkbenchMode = { page, mode };
+      if (page === 'p-nilai') activeNilaiMode = mode;
+      else activeCapaianTab = mode;
+    } else {
+      pendingWorkbenchMode = { page, mode: null };
+    }
     if (page === 'p-capaian') {
-      if (mode === 'sts' || mode === 'sas') activeCapaianTab = mode;
       pendingWorkbenchCapaian = { kelas, kode };
     }
     nav(page);
@@ -3068,7 +3193,7 @@
       issues.push({ code: 'TERLALU_SINGKAT', label: 'Terlalu singkat (< 3 kata)', detail: 'Jelaskan kompetensi yang dicapai siswa minimal 3 kata agar informatif.' });
     }
     const fixed = autoFixCapaianKaidah(str);
-    const canAutoFix = Boolean(fixed && fixed !== str.trim());
+    const canAutoFix = Boolean(fixed && fixed !== str);
     return {
       empty: false,
       ok: issues.length === 0,
@@ -3300,13 +3425,16 @@
       if (seq === capaianSeq) toast(e.message, false);
     }
   }
-  function editCapaianRow(button) {
+  async function editCapaianRow(button) {
     const kelas = button?.dataset?.kelas || '';
     const kode = button?.dataset?.kode || '';
     if (!kelas || !kode) return;
+    if (draftDirty.capaian && capaianFormLoadedKey && capaianFormLoadedKey !== (kelas + '|' + kode)) {
+      if (!(await draftConfirmLeave('capaian', 'Ganti mata pelajaran yang sedang diubah?'))) return;
+    }
     const item = (CAPAIAN_CACHE || []).find(x => x.kelas === kelas && x.kode === kode);
-    if ($('#c-kelas')) { $('#c-kelas').value = kelas; updateSubjects(kelas, 'c-mapel'); }
-    if ($('#c-mapel')) $('#c-mapel').value = kode;
+    if ($('#c-kelas')) { $('#c-kelas').value = kelas; updateSubjects(kelas, 'c-mapel'); selectRemember($('#c-kelas')); }
+    if ($('#c-mapel')) { $('#c-mapel').value = kode; selectRemember($('#c-mapel')); }
     capaianFormLoadedKey = kelas + '|' + kode;
     const existingSts = item ? (item.capaian || '') : '';
     const existingSas = item ? (item.capaianSas || '') : '';
@@ -3324,11 +3452,13 @@
       $('#c-form-title').textContent = (activeVal ? 'Ubah Capaian ' : 'Isi Capaian ') + (isSas ? 'SAS' : 'STS') + ': ' + kelas + ' — ' + (item ? item.nama : kode);
     }
     updateCapaianCount();
+    draftSetBaseline('capaian');
+    draftOfferRestore('capaian');
     (isSas ? $('#c-sas-text') : $('#c-text'))?.focus();
     $('#c-form-box')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   async function clearCapaianRow(button) {
-    if (isPageReadOnly('p-capaian')) return toast('Admin hanya memiliki akses baca pada Input Capaian.', false);
+    if (isPageReadOnly('p-capaian')) return toast('Akun Anda hanya memiliki akses baca pada Input Capaian.', false);
     const kelas = button?.dataset?.kelas || '';
     const kode = button?.dataset?.kode || '';
     if (!kelas || !kode) return;
@@ -3341,6 +3471,7 @@
       const teks = isSas ? (item ? item.capaian || '' : '') : '';
       const teksSas = isSas ? '' : (item ? item.capaianSas || '' : '');
       await api('saveCapaian', { kode, kelas, teks, teksSas, semester: $('#c-sem')?.value, tahunAjaran: $('#c-thn')?.value });
+      draftCommitSaved('capaian');
       await loadCapaian();
       safeMsg('c-status', 'Capaian ' + labelMode + ' ' + kode + ' (' + kelas + ') dikosongkan.', true);
     } catch (e) { safeMsg('c-status', e.message, false); }
@@ -3353,8 +3484,9 @@
     if (!raw.trim()) return;
     el.value = autoFixCapaianKaidah(raw);
     updateCapaianCount(kind);
+    draftTouch('capaian');
     el.focus();
-    safeMsg('c-status', 'Deskripsi ' + cfg.label + ' dirapikan otomatis sesuai kaidah. Periksa kembali lalu klik Simpan ke Tabel.', true);
+    safeMsg('c-status', 'Deskripsi ' + cfg.label + ' dirapikan otomatis sesuai kaidah. Periksa kembali lalu klik Simpan.', true);
   }
   function autoFixCapaian() { autoFixCapaianField('sts'); }
   function autoFixCapaianSas() { autoFixCapaianField('sas'); }
@@ -3365,6 +3497,7 @@
     if (!stsVal) return toast('Deskripsi STS belum diisi untuk disalin.', false);
     if ($('#c-sas-text')) $('#c-sas-text').value = stsVal;
     updateCapaianCount('sas');
+    draftTouch('capaian');
     $('#c-sas-text')?.focus();
     safeMsg('c-status', 'Deskripsi STS disalin ke kotak SAS. Silakan sesuaikan cakupan materi akhir semester.', true);
   }
@@ -3459,8 +3592,9 @@
     setBusy(button || $('[data-action="saveCapaian"]'), true, 'Menyimpan…');
     try {
       await api('saveCapaian', { kode, kelas, teks, teksSas, semester: $('#c-sem').value, tahunAjaran: $('#c-thn').value });
+      draftCommitSaved('capaian');
       await loadCapaian();
-      safeMsg('c-status', 'Capaian ' + activeLabel + ' ' + kelas + ' — ' + mapelLabel + ' disimpan ke tabel.', true);
+      safeMsg('c-status', 'Capaian ' + activeLabel + ' ' + kelas + ' — ' + mapelLabel + ' tersimpan.', true);
     } catch (e) { safeMsg('c-status', e.message, false); }
     finally { setBusy(button || $('[data-action="saveCapaian"]'), false); }
   }
@@ -3654,7 +3788,7 @@
       gradeDirty = true; updateDirtyIndicator();
       updateGradeKpiStrip();
       $('#n-draft-banner')?.classList.add('hidden');
-      toast('Draft lokal dipulihkan. Jangan lupa klik Simpan Nilai Server.', true);
+      toast('Draft lokal dipulihkan. Jangan lupa klik Simpan Nilai.', true);
     } catch (_) {}
   }
   function discardGradeDraft() {
@@ -3821,7 +3955,7 @@
     el.classList.toggle('is-dirty', gradeDirty);
   }
   async function saveNilaiManual(button) {
-    if (isPageReadOnly('p-nilai')) return toast('Admin hanya memiliki akses baca pada Input Nilai.', false);
+    if (isPageReadOnly('p-nilai')) return toast('Akun Anda hanya memiliki akses baca pada Input Nilai.', false);
     let f; try { f=getGradeFilters(); } catch(e) { return toast(e.message,false); }
     const invalid=$$('#n-table-area .input-invalid'); if(invalid.length) { invalid[0].focus(); return toast('Nilai harus di antara 0 dan 100.',false); }
     if(!gradeDirty) return toast('Tidak ada perubahan nilai.',true);
@@ -3867,7 +4001,7 @@
   }
 
   async function uploadNilai(button) {
-    if (isPageReadOnly('p-nilai')) return toast('Admin hanya memiliki akses baca pada Input Nilai.', false);
+    if (isPageReadOnly('p-nilai')) return toast('Akun Anda hanya memiliki akses baca pada Input Nilai.', false);
     let f; try { f=getGradeFilters(); } catch(e) { return toast(e.message,false); }
     const file=$('#n-file').files[0]; if(!file) return toast('Pilih file Excel terlebih dahulu.',false);
     if(file.size>5*1024*1024) return toast('Ukuran file maksimal 5 MB.',false);
@@ -4009,8 +4143,16 @@
     el.querySelectorAll('input, select, textarea').forEach(inp => { inp.disabled = true; });
     el.querySelectorAll('.eks-add-btn, [data-action="removeEkstraEntry"]').forEach(btn => btn.classList.add('hidden'));
   }
-  function switchAbsenTab(tab) {
-    activeAbsenTab = tab === 'catatan' ? 'catatan' : 'sia';
+  function switchAbsenTab(tab, silent) {
+    const nextTab = tab === 'catatan' ? 'catatan' : 'sia';
+    const curKey = activeAbsenTab === 'catatan' ? 'catatan' : 'absen';
+    if (!silent && nextTab !== activeAbsenTab && draftDirty[curKey]) {
+      draftConfirmLeave(curKey, 'Pindah tab sebelum menyimpan?').then(ok => {
+        if (ok) switchAbsenTab(nextTab, true);
+      });
+      return;
+    }
+    activeAbsenTab = nextTab;
     const isSia = activeAbsenTab === 'sia';
     $('#view-abs-sia')?.classList.toggle('hidden', !isSia);
     $('#view-abs-catatan')?.classList.toggle('hidden', isSia);
@@ -4030,8 +4172,10 @@
   async function loadCatatanWali() {
     const kelas = $('#a-kelas')?.value, semester = $('#a-sem')?.value, tahunAjaran = $('#a-thn')?.value;
     if (!kelas || !semester || !tahunAjaran) return;
+    const seq = ++absenSeq;
     try {
       const data = await api('getCatatanWali', { kelas, semester, tahunAjaran });
+      if (seq !== absenSeq) return;
       const area = $('#cw-table'); if (!area) return;
       if (!data || !data.length) { area.innerHTML = '<div class="empty-state">Belum ada siswa aktif di kelas ini.</div>'; return; }
       const sikapOpts = ['', 'Sangat Baik', 'Baik', 'Cukup', 'Perlu Bimbingan'];
@@ -4093,8 +4237,10 @@
   async function loadAbsen() {
     const kelas=$('#a-kelas').value,semester=$('#a-sem').value,tahunAjaran=$('#a-thn').value;
     if(!kelas||!semester||!tahunAjaran) return;
+    const seq = ++absenSeq;
     try {
       const data=await api('getAbsensiSiswa',{kelas,semester,tahunAjaran});
+      if (seq !== absenSeq) return;
       let html='<table class="data-table"><thead><tr><th>Nama Siswa</th><th class="center col-sts">Sakit</th><th class="center">Izin</th><th class="center col-sas">Alpha</th></tr></thead><tbody>';
       data.forEach(r=>html+='<tr data-n="'+esc(r.nis)+'"><td class="font-semibold">'+esc(r.nama)+'</td>'+['sakit','izin','alpha'].map((key,i)=>'<td class="center" style="padding:.4rem .3rem"><input type="number" class="attendance-input '+['s','i','a'][i]+'" value="'+esc(r[key])+'" min="0" step="1" aria-label="'+['Sakit','Izin','Alpha'][i]+' — '+esc(r.nama)+'"></td>').join('')+'</tr>');
       $('#a-table').innerHTML=html+'</tbody></table>';
@@ -4209,7 +4355,10 @@
     if (!list) return;
     const holder = document.createElement('div');
     holder.innerHTML = buildEkstraEntryHtml(null);
-    if (holder.firstElementChild) list.appendChild(holder.firstElementChild);
+    if (holder.firstElementChild) {
+      list.appendChild(holder.firstElementChild);
+      draftTouch('ekstra');
+    }
   }
   function removeEkstraEntry(button) {
     if (isPageReadOnly('p-ekstra')) return;
@@ -4218,12 +4367,14 @@
     if (!entry || !list) return;
     if (list.querySelectorAll('.eks-entry').length > 1) {
       entry.remove();
+      draftTouch('ekstra');
       return;
     }
     const sel = entry.querySelector('.e-kode'), val = entry.querySelector('.e-val'), prev = entry.querySelector('.eks-desc-preview');
     if (sel) sel.value = '';
     if (val) val.value = '';
     if (prev) prev.textContent = '-';
+    draftTouch('ekstra');
   }
   async function loadEkstra() {
     const admBox = $('#e-admin-master-box');
@@ -4234,14 +4385,16 @@
     }
     const kelas = $('#e-kelas').value, semester = $('#e-sem').value, tahunAjaran = $('#e-thn').value;
     if (!kelas) return;
+    const seq = ++ekstraSeq;
     try {
       const [data, saved] = await Promise.all([
         api('getSiswaByKelas', { kelas }),
         (semester && tahunAjaran) ? api('getNilaiEkstra', { kelas, semester, tahunAjaran }) : Promise.resolve([])
       ]);
+      if (seq !== ekstraSeq) return;
       const byNis = {};
       (saved || []).forEach(x => { byNis[x.nis] = x.items || []; });
-      let html = '<table class="data-table" style="min-width:760px"><thead><tr><th style="width:190px">Nama Siswa</th><th>Kegiatan Ekstrakurikuler, Nilai &amp; Deskripsi Standar (Waka Kesiswaan / Admin)</th></tr></thead><tbody>';
+      let html = '<table class="data-table" style="min-width:760px"><thead><tr><th style="width:190px">Nama Siswa</th><th>Kegiatan Ekstrakurikuler, Nilai &amp; Deskripsi Standar</th></tr></thead><tbody>';
       data.forEach(r => {
         const items = byNis[r.nis] && byNis[r.nis].length ? byNis[r.nis] : [null];
         r.__items = items;
@@ -4393,9 +4546,11 @@
       if (sum) { sum.textContent = '0 / 0 terisi'; sum.className = 'badge badge-neutral'; }
       return;
     }
+    const seq = ++tahfidzSeq;
     if (area) area.innerHTML = '<div class="empty-state">Memuat data tahfidz…</div>';
     try {
       const data = await api('getTahfidzData', { kelas, semester, tahunAjaran });
+      if (seq !== tahfidzSeq) return;
       TAHFIDZ_CACHE = data;
       renderTahfidzTable(data);
       safeMsg('th-status', (data.items || []).length + ' siswa kelas ' + kelas + ' dimuat.', true);
@@ -5176,6 +5331,7 @@
       if (!sel.value && !sel.disabled) { sel.value = 'L3'; changed++; }
     });
     if (!changed) return toast('Semua kolom dimensi yang kosong sudah terisi.', true);
+    draftTouch('kokurikuler');
     safeMsg('k-score-status', changed + ' sel dimensi kosong diisi otomatis dengan tahap standar (' + kokurikulerScaleLabelClient('L3') + ').', true);
   }
   function generateKokurikulerDescAll() {
@@ -5200,6 +5356,7 @@
       filled++;
     });
     if (!filled) return toast('Tidak ada deskripsi kosong untuk disusun (isi nilai dimensi terlebih dahulu).', false);
+    draftTouch('kokurikuler');
     safeMsg('k-score-status', filled + ' deskripsi proses disusun otomatis. Jangan lupa klik Simpan Nilai Kokurikuler.', true);
   }
   function exportKokurikulerExcel() {
@@ -5225,11 +5382,12 @@
     XLSX.writeFile(wb, ('kokurikuler-' + (KOKURIKULER_CACHE.kelas || 'kelas') + '-' + keg.judul).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60) + '.xlsx');
   }
   function uploadKokurikulerExcel() {
-    if (isPageReadOnly('p-kokurikuler')) return toast('Hanya Wali Kelas yang dapat mengisi nilai Kokurikuler.', false);
+    if (!isKokWalas()) return toast('Hanya Wali Kelas yang dapat mengisi nilai Kokurikuler.', false);
     const keg = getActiveKokurikulerActivity();
     if (!keg) return toast('Pilih kegiatan terlebih dahulu.', false);
     const file = $('#k-excel')?.files[0];
     if (!file) return toast('Pilih file Excel kokurikuler terlebih dahulu.', false);
+    if (file.size > 5 * 1024 * 1024) return toast('Ukuran file maksimal 5 MB.', false);
     const reader = new FileReader();
     reader.onload = ev => {
       try {
@@ -5270,6 +5428,7 @@
           }
           applied++;
         });
+        draftTouch('kokurikuler');
         const warnMsg = invalidScaleCount ? ' (' + invalidScaleCount + ' sel skala tidak valid diabaikan).' : '';
         safeMsg('k-score-status', applied + ' baris siswa diterapkan dari Excel.' + warnMsg + ' Klik Simpan Nilai Kokurikuler untuk menyimpan.', true);
       } catch (err) { toast('Gagal membaca Excel: ' + err.message, false); }
@@ -5362,9 +5521,10 @@
 
   // ------------------------------------------------------------ Reports/PDF
   async function loadSiswa(k) {
+    const seq = ++siswaListSeq;
     if(!k) { setOptions($('#r-siswa'),[]); return; }
-    try { const data=await api('getSiswaByKelas',{kelas:k});setOptions($('#r-siswa'),data.map(s=>[s.nis,s.nama]),false); }
-    catch(e) { toast(e.message,false); }
+    try { const data=await api('getSiswaByKelas',{kelas:k}); if (seq !== siswaListSeq) return; setOptions($('#r-siswa'),data.map(s=>[s.nis,s.nama]),false); }
+    catch(e) { if (seq === siswaListSeq) toast(e.message,false); }
   }
   function appendRaporExtraPreview(area, d) {
     const box = document.createElement('div');
@@ -5588,7 +5748,7 @@
       + '<div class="r-sampel-box-body" style="min-height:52px"></div></div>';
 
     const nipTxt = String(sek.nipKepala || '').trim();
-    const waliNameTxt = formatPersonNameTitleCase(d.waliKelas || '');
+    const waliNameTxt = formatPersonNameTitleCase(d.waliKelas || '') || '.........................';
     const kepsekNameTxt = formatPersonNameTitleCase(sek.kepalaSekolah || '') || '.........................';
     const sigBlock = isSts
       ? '<footer class="r-sampel-ttd two-col">'
@@ -5699,11 +5859,14 @@
   async function previewRapor(button) {
     const nis=$('#r-siswa').value,semester=$('#r-sem').value,tahunAjaran=$('#r-thn').value,jenisRapor=$('#r-jenis').value;
     if(!nis||!semester||!tahunAjaran) return toast('Lengkapi kelas, siswa, semester, dan tahun.',false);
+    const seq = ++raporPreviewSeq;
     setBusy(button||$('[data-action="previewRapor"]'),true,'Mengambil preview…');
     try {
-      const d=await api('getRaportData',{nis,semester,tahunAjaran,jenisRapor}); CURRENT_RAPOR_DATA=d;
+      const d=await api('getRaportData',{nis,semester,tahunAjaran,jenisRapor});
+      if (seq !== raporPreviewSeq) return;
+      CURRENT_RAPOR_DATA=d;
       renderRaportPreviewBody($('#r-preview'), d, false);
-    } catch(e) { toast(e.message,false); }
+    } catch(e) { if (seq === raporPreviewSeq) toast(e.message,false); }
     finally { setBusy(button||$('[data-action="previewRapor"]'),false); }
   }
   function printHtmlRapor() {
@@ -5871,25 +6034,29 @@
   /** Daftar siswa untuk cetak rapor arsip (memakai riwayat kelas bila tersedia). */
   async function loadArchiveStudents(kelas) {
     const sel = $('#ar-r-siswa');
+    const seq = ++archiveSeq;
     if (!kelas || !sel) { if (sel) setOptions(sel, []); return; }
     const semester = $('#ar-sem')?.value || '', tahunAjaran = $('#ar-thn')?.value || '';
     try {
       const data = await api('getArchiveStudents', { kelas, semester, tahunAjaran });
+      if (seq !== archiveSeq) return;
       setOptions(sel, data.map(s => [s.nis, s.nama]), '-Pilih Siswa-');
-    } catch (e) { toast(e.message, false); }
+    } catch (e) { if (seq === archiveSeq) toast(e.message, false); }
   }
   /** Muat tabel nilai arsip (read-only, tanpa satu pun input). */
   async function loadArchive(button) {
     const kelas = $('#ar-kelas').value, semester = $('#ar-sem').value, tahunAjaran = $('#ar-thn').value;
     if (!kelas || !semester || !tahunAjaran) return safeMsg('ar-status', 'Pilih kelas dan periode terlebih dahulu.', false);
+    const seq = ++archiveSeq;
     setBusy(button || $('[data-action="loadArchive"]'), true, 'Memuat...');
     try {
       const d = await api('getArchiveNilai', { kelas, semester, tahunAjaran });
+      if (seq !== archiveSeq) return;
       CURRENT_ARCHIVE_DATA = d;
       renderArchive(d);
       safeMsg('ar-status', 'Arsip dimuat - ' + d.siswa.length + ' siswa, ' + d.mapel.length + ' mata pelajaran.', true);
       if (kelas) loadArchiveStudents(kelas);
-    } catch (e) { safeMsg('ar-status', e.message, false); }
+    } catch (e) { if (seq === archiveSeq) safeMsg('ar-status', e.message, false); }
     finally { setBusy(button || $('[data-action="loadArchive"]'), false); }
   }
   function exportArchiveExcel() {
@@ -5996,13 +6163,15 @@
     const nis = $('#ar-r-siswa').value;
     const semester = $('#ar-sem').value, tahunAjaran = $('#ar-thn').value, jenisRapor = $('#ar-jenis').value;
     if (!nis || !semester || !tahunAjaran) return safeMsg('ar-print-status', 'Pilih siswa dan periode arsip.', false);
+    const seq = ++archiveSeq;
     setBusy(button || $('[data-action="archivePreview"]'), true, 'Mengambil preview...');
     try {
       const d = await api('getRaportData', { nis, semester, tahunAjaran, jenisRapor });
+      if (seq !== archiveSeq) return;
       CURRENT_ARCHIVE_RAPOR_DATA = d;
       renderRaportPreviewBody($('#ar-preview'), d, true);
       safeMsg('ar-print-status', 'Preview periode arsip siap.', true);
-    } catch (e) { safeMsg('ar-print-status', e.message, false); }
+    } catch (e) { if (seq === archiveSeq) safeMsg('ar-print-status', e.message, false); }
     finally { setBusy(button || $('[data-action="archivePreview"]'), false); }
   }
   function archivePrintHtmlRapor() {
@@ -6160,13 +6329,15 @@
   async function loadIndukStudentsList() {
     const kelas = $('#induk-kelas')?.value || '';
     const sel = $('#induk-siswa'); if (!sel) return;
+    const seq = ++indukSeq;
     try {
       const rows = await api('getIndukStudents', { kelas }) || [];
+      if (seq !== indukSeq) return;
       INDUK_STUDENTS_CACHE = rows;
       const opts = rows.map(s => [s.nis, s.nama + ' (' + s.nis + ' · ' + (s.kelas || '-') + (s.status && s.status !== 'Aktif' ? ' · ' + s.status : '') + ')']);
       setOptions(sel, opts, opts.length ? '-Pilih Siswa-' : 'Belum ada data siswa');
       if (opts.length) sel.value = opts[0][0];
-    } catch (e) { safeMsg('induk-status', e.message, false); }
+    } catch (e) { if (seq === indukSeq) safeMsg('induk-status', e.message, false); }
   }
   function initIndukPage() {
     loadIndukStudentsList();
@@ -6174,13 +6345,15 @@
   async function loadStudentJourney(button) {
     const nis = $('#induk-siswa')?.value;
     if (!nis) return safeMsg('induk-status', 'Pilih siswa terlebih dahulu.', false);
+    const seq = ++indukSeq;
     setBusy(button || $('#induk-load-btn'), true, 'Memuat Buku Induk…');
     try {
       const d = await api('getStudentJourney', { nis });
+      if (seq !== indukSeq) return;
       CURRENT_JOURNEY_DATA = d;
       renderStudentJourneyView(d);
       safeMsg('induk-status', 'Rekam ' + (d.periods || []).length + ' periode berhasil dimuat.', true);
-    } catch (e) { safeMsg('induk-status', e.message, false); }
+    } catch (e) { if (seq === indukSeq) safeMsg('induk-status', e.message, false); }
     finally { setBusy(button || $('#induk-load-btn'), false); }
   }
   function renderStudentJourneyView(d) {
@@ -6413,11 +6586,12 @@
   }
   function copyTextSafe(text, okMsg) {
     if (!text) return toast('Tautan portal belum tersedia. Klik Buat Link / Reset terlebih dahulu.', false);
+    const fallbackNotice = () => toast('Salin tautan secara manual: ' + text, false);
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(text).then(() => toast(okMsg, true)).catch(() => toast(text, true));
+      navigator.clipboard.writeText(text).then(() => toast(okMsg, true)).catch(fallbackNotice);
       return;
     }
-    toast(text, true);
+    fallbackNotice();
   }
   function renderPortalLinksTable(scope, list) {
     const isWali = scope === 'wali';
@@ -6779,7 +6953,12 @@
         if (!exists) DATA.periode.tersedia.unshift({ semester: r.aktif.semester, tahunAjaran: r.aktif.tahunAjaran });
       }
       CAPAIAN_CACHE = []; KOKURIKULER_CACHE = null; WORKBENCH_CACHE = null; TAHFIDZ_CACHE = null; CURRENT_GRADE_ROWS = [];
+      CURRENT_RAPOR_DATA = null; CURRENT_ARCHIVE_RAPOR_DATA = null; CURRENT_MONITOR_DATA = null; CURRENT_PROGRESS_DATA = null; CURRENT_ARCHIVE_DATA = null;
+      DATA.faseAktif = null;
+      $('#r-preview')?.classList.add('hidden');
+      $('#ar-preview')?.classList.add('hidden');
       applyPeriods();
+      syncPhaseMenus();
       saveBootCache();
       safeMsg('ap-status', 'Periode aktif: ' + r.aktif.semester + ' ' + r.aktif.tahunAjaran + '. Berlaku untuk semua pengguna.', true);
     } catch (e) { safeMsg('ap-status', e.message, false); }
@@ -6806,12 +6985,14 @@
     const summary = $('#cap-track-summary'), head = $('#cap-track-head'), body = $('#cap-track-body');
     const kSum = $('#cap-kaidah-summary'), kHead = $('#cap-kaidah-head'), kBody = $('#cap-kaidah-body');
     if (!summary || !head || !body) return;
+    const seq = ++monitorSeq;
     summary.textContent = 'Memuat status Capaian…'; head.replaceChildren(); body.replaceChildren();
     if (kSum) kSum.textContent = 'Memeriksa kaidah penulisan capaian…';
     if (kHead) kHead.replaceChildren();
     if (kBody) kBody.replaceChildren();
     try {
       const data = await api('getCapaianTracking', {});
+      if (seq !== monitorSeq) return;
       const total = Number(data.total || 0);
       const lengkap = data.lengkap !== undefined ? Number(data.lengkap) : Number(data.terisi || 0);
       summary.textContent = !data.periode ? 'Periode aktif belum ditetapkan.'
@@ -6847,7 +7028,7 @@
         });
       }
       if (!Array.isArray(data.filled)) {
-        if (kSum) kSum.textContent = data.terisi ? 'Audit kaidah menunggu pembaruan backend (redeploy Code.gs).' : 'Belum ada capaian terisi untuk diaudit.';
+        if (kSum) kSum.textContent = data.terisi ? 'Pemeriksaan kaidah penulisan belum tersedia saat ini.' : 'Belum ada capaian terisi untuk diperiksa.';
         return;
       }
       const entries = [];
@@ -6897,9 +7078,11 @@
   async function loadMonitoring(button) {
     const kelas=$('#m-kelas').value,semester=$('#m-sem').value,tahun=$('#m-thn').value;
     if(!kelas||!semester||!tahun) return toast('Pilih kelas, semester, dan tahun.',false);
+    const seq = ++monitorSeq;
     setBusy(button||$('[data-action="loadMonitoring"]'),true,'Memuat leger…');
     try {
       const data=await api('getMonitoringData',{kelas,semester,tahun});
+      if (seq !== monitorSeq) return;
       CURRENT_MONITOR_DATA = { kelas, semester, tahun, data };
       const head=$('#m-table-head'),body=$('#m-table-body');
       head.replaceChildren();body.replaceChildren();
@@ -6973,6 +7156,7 @@
   }
   async function loadSiswaList(button) {
     const kelas = $('#w-kelas')?.value || '';
+    if ($('#prtl-adm-body')) $('#prtl-adm-body').dataset.loaded = '';
     setBusy(button || $('[data-action="loadSiswaList"]'), true, 'Memuat…');
     try {
       SISWA_CACHE = await api('getSiswaList', { kelas }) || [];
@@ -7000,6 +7184,7 @@
     $('#w-nis').readOnly = true;
     switchSiswaTab('form', true);
     draftSetBaseline('siswa');
+    draftOfferRestore('siswa');
     $('#w-nama').focus();
     toast('Mode ubah siswa ' + nis + '. NIS dikunci.', true);
   }
@@ -7021,6 +7206,7 @@
     setBusy(button || $('[data-action="saveSiswa"]'), true, 'Menyimpan…');
     try {
       const r = await api('saveSiswa', { rows: [row] });
+      draftCommitSaved('siswa');
       safeMsg('w-status', 'Tersimpan (' + r.added + ' tambah, ' + r.updated + ' ubah).', true);
       resetSiswaForm(); await Promise.all([loadSiswaList(), refreshInitialData()]);
     } catch (e) { safeMsg('w-status', e.message, false); }
@@ -7174,7 +7360,7 @@
       const wrap = document.createElement('div'); wrap.className = 'flex items-center justify-center gap-1.5';
       const btn = makeIconBtn({
         icon: 'fa-user-pen',
-        title: isSelf ? 'Akun sendiri tidak bisa dirubah/reset' : (blockedByRole ? 'Operator tidak dapat mengubah akun Admin' : 'Ubah peran & reset password akun ' + a.username),
+        title: isSelf ? 'Akun sendiri tidak bisa diubah/reset' : (blockedByRole ? 'Operator tidak dapat mengubah akun Admin' : 'Ubah peran & reset password akun ' + a.username),
         disabled: lockEdit
       });
       btn.addEventListener('click', () => {
@@ -7278,7 +7464,16 @@
       const plUser = $('#pl-user'); if (plUser) setOptions(plUser, users, '-Pilih Username-');
       const plKelas = $('#pl-kelas'); if (plKelas) setOptions(plKelas, data.classes, '-Pilih Kelas-');
       const plMapel = $('#pl-mapel'); if (plMapel) setOptions(plMapel, [], '-Pilih Mapel-');
-      const rolesList = data.roles || ['Guru Mapel', 'Wali Kelas', 'Waka Kesiswaan', 'Waka Kurikulum', 'Operator', 'Admin'];
+      const isOpSession = !!(USER && USER.role === 'Operator');
+      const rawRoles = data.roles || ['Guru Mapel', 'Wali Kelas', 'Waka Kesiswaan', 'Waka Kurikulum', 'Operator', 'Admin'];
+      const rolesList = isOpSession ? rawRoles.filter(r => r !== 'Admin') : rawRoles;
+      const mergeAccounts = activeAccounts.filter(a => {
+        if (!isOpSession) return true;
+        const aRoles = (a.roles && a.roles.length) ? a.roles : [a.role];
+        if (aRoles.includes('Admin')) return false;
+        return String(a.username || '').trim().toLowerCase() !== String(USER.username || '').trim().toLowerCase();
+      });
+      const mergeUsersFull = mergeAccounts.map(a => [a.username, a.username + ' — ' + a.name + ' (' + ((a.roles && a.roles.length) ? a.roles.join(', ') : a.role) + ')']);
       const curEditSel = $$('#ak-edit-roles-grid .ak-edit-role-cb:checked').map(cb => cb.value);
       const curNewSel = $$('#ak-new-roles-grid .ak-new-role-cb:checked').map(cb => cb.value);
       renderRoleCheckGrid('#ak-edit-roles-grid', 'ak-edit-role-cb', rolesList, curEditSel);
@@ -7295,8 +7490,8 @@
         setOptions(akNewKelas, data.classes, '-Tanpa Kelas-');
         if (prevNewKelas) akNewKelas.value = prevNewKelas;
       }
-      const mergePri = $('#ak-merge-pri'); if (mergePri) setOptions(mergePri, usersFull, '-Pilih Akun Utama-');
-      const mergeSec = $('#ak-merge-sec'); if (mergeSec) setOptions(mergeSec, usersFull, '-Pilih Akun Ganda-');
+      const mergePri = $('#ak-merge-pri'); if (mergePri) setOptions(mergePri, mergeUsersFull, '-Pilih Akun Utama-');
+      const mergeSec = $('#ak-merge-sec'); if (mergeSec) setOptions(mergeSec, mergeUsersFull, '-Pilih Akun Ganda-');
       populateStudentClassSelects(data.classes);
     } catch (e) { toast(e.message, false); }
   }
@@ -7405,7 +7600,7 @@
         if (r.kelas !== undefined) USER.waliKelasOf = r.kelas;
         const tok = window.ERAPOR && window.ERAPOR.getToken ? window.ERAPOR.getToken() : '';
         if (tok) setSession(tok, USER);
-        renderTopbarRoleSwitcher();
+        updateIdentityUi();
         renderSidebarMenuOnly(USER.role);
       }
       await loadAccounts();
@@ -7538,7 +7733,7 @@
       summary.className = 'callout mb-3';
       const perStr = r.periodeAktif ? (r.periodeAktif.semester + ' ' + r.periodeAktif.tahunAjaran) : 'BELUM DITETAPKAN';
       summary.textContent = 'Periode Aktif: ' + perStr + ' · Kelas: ' + r.totalClasses + ' · Siswa Aktif: ' + r.activeStudents +
-        ' · Tanpa NISN: ' + r.missingNisn + ' · Password Legacy Tersisa: ' + r.legacyPasswordCount +
+        ' · Tanpa NISN: ' + r.missingNisn + ' · Akun Belum Reset Password: ' + r.legacyPasswordCount +
         ' · Mapel Tanpa Guru: ' + (r.unassignedMapels || []).length;
       box.appendChild(summary);
       const wrap = document.createElement('div'); wrap.className = 'table-wrap';
@@ -7864,7 +8059,7 @@
       syncPhaseMenus();
       populateSettingsAndWeightForms();
       renderSidebarMenuOnly(USER.role);
-      safeMsg('set-status', 'Pengaturan sekolah, kode BTQ, & tanggal rapor tersimpan.', true);
+      safeMsg('set-status', 'Pengaturan sekolah & sistem tersimpan.', true);
     } catch (e) { safeMsg('set-status', e.message, false); }
     finally { setBusy(button || $('[data-action="saveSchoolSettings"]'), false); }
   }

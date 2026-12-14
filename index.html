@@ -655,6 +655,30 @@
 
                         <div id="view-manual">
                             <div id="n-kpi-strip" class="kpi-strip hidden"></div>
+                            <div id="n-uh-lock-bar" class="callout hidden mb-4">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <div class="font-bold text-xs">Kelola Kunci UH STS (Khusus Admin)</div>
+                                        <div class="text-xs text-gray-500">Hapus centang pada UH setelah STS yang tidak sengaja terinput agar guru dapat mengedit/menghapusnya kembali.</div>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3">
+                                        <label class="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"><input type="checkbox" id="uh-lock-uh1" value="uh1"> UH 1</label>
+                                        <label class="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"><input type="checkbox" id="uh-lock-uh2" value="uh2"> UH 2</label>
+                                        <label class="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"><input type="checkbox" id="uh-lock-uh3" value="uh3"> UH 3</label>
+                                        <label class="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"><input type="checkbox" id="uh-lock-uh4" value="uh4"> UH 4</label>
+                                        <label class="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"><input type="checkbox" id="uh-lock-uh5" value="uh5"> UH 5</label>
+                                        <button type="button" data-action="applyUhLocks" class="btn-secondary" style="min-height:36px;padding:.35rem .85rem"><i class="fas fa-unlock-keyhole mr-1.5" aria-hidden="true"></i> Terapkan Kunci UH</button>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-black/10">
+                                    <span class="text-xs text-gray-500">Atau buka kunci massal seluruh UH pada baris yang diinput/diubah setelah Tanggal Rapor STS (<code>Timestamp &gt; Tgl STS</code>):</span>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button" data-action="bulkUnlockUhMapel" class="btn-secondary" style="min-height:34px;padding:.3rem .75rem"><i class="fas fa-calendar-times mr-1" aria-hidden="true"></i> Buka Mapel Ini (Semua Kelas)</button>
+                                        <button type="button" data-action="bulkUnlockUhAll" class="btn-secondary" style="min-height:34px;padding:.3rem .75rem"><i class="fas fa-unlock mr-1" aria-hidden="true"></i> Buka Semua Mapel</button>
+                                    </div>
+                                </div>
+                                <div id="n-uh-lock-status" role="status" aria-live="polite" class="mt-2 text-xs font-bold"></div>
+                            </div>
                             <p id="n-formula-hint" class="callout hidden mb-4"></p>
                             <div id="n-draft-banner"
                                 class="callout draft-banner hidden mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ro-hide">
@@ -812,15 +836,20 @@
                         </div>
 
                         <div id="e-ro-notice" class="callout hidden mb-3" role="status" aria-live="polite"></div>
+                        <div id="e-mode-info" class="callout hidden mb-3" role="status" aria-live="polite"></div>
 
                         <div class="filter-bar">
-                            <div class="grid grid-cols-1 gap-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                                 <div><label for="e-kelas" class="field-label">Kelas</label><select id="e-kelas" class="input-field"></select></div>
                                 <div class="hidden"><label for="e-sem"
                                         class="field-label sr-only">Semester</label><select id="e-sem"
                                         class="input-field period-field"></select></div>
                                 <div class="hidden"><label for="e-thn" class="field-label sr-only">Tahun</label><select
                                         id="e-thn" class="input-field period-field"></select></div>
+                                <div class="flex justify-end ro-hide"><button type="button" id="e-copy-sts-btn"
+                                        data-action="copyEkstraStsToSas" class="btn-secondary hidden"><i
+                                            class="fas fa-copy mr-1.5" aria-hidden="true"></i> Salin Data STS</button>
+                                </div>
                             </div>
                         </div>
                         <div id="e-table" class="table-wrap" aria-label="Tabel ekstrakurikuler"></div>

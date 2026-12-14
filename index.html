@@ -1874,6 +1874,23 @@
                         </div>
 
                         <div id="view-plot-mapel" class="hidden">
+                            <div class="filter-bar mb-4">
+                                <div class="section-head" style="padding-bottom:.5rem;margin-bottom:.7rem">
+                                    <h4 class="text-subhead">Atur Waktu Tampil Mapel (STS / SAS)</h4>
+                                </div>
+                                <p class="text-xs text-gray-500 mb-3">Tentukan apakah mata pelajaran tampil di <b>Semua</b> rapor, <b>Hanya Rapor STS</b> (disembunyikan saat masa/rapor SAS), atau <b>Hanya Rapor SAS</b> (disembunyikan saat masa/rapor STS). Pengaturan berlaku untuk seluruh kelas dengan kode mapel yang sama.</p>
+                                <div id="mp-phase-pills" class="flex flex-wrap gap-1.5 mb-3"></div>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                                    <div><label for="mp-bulk-kode" class="field-label">Pilih Mata Pelajaran</label><select id="mp-bulk-kode" class="input-field"><option value="">-Memuat Mapel-</option></select></div>
+                                    <div><label for="mp-bulk-tampil" class="field-label">Tampil Pada Rapor</label><select id="mp-bulk-tampil" class="input-field">
+                                        <option value="SEMUA">Semua (STS &amp; SAS)</option>
+                                        <option value="STS">Hanya Rapor STS</option>
+                                        <option value="SAS">Hanya Rapor SAS</option>
+                                    </select></div>
+                                    <div class="flex items-center gap-2"><button type="button" data-action="saveMapelTampilRaporBulk" class="btn-primary w-full"><i class="fas fa-sliders mr-1.5" aria-hidden="true"></i> Terapkan Semua Kelas</button></div>
+                                </div>
+                                <div id="mp-bulk-status" role="status" aria-live="polite" class="mt-2 text-right text-sm font-bold min-h-[1.25rem]"></div>
+                            </div>
                             <div class="mb-3">
                                 <label for="mp-search" class="field-label">Cari Mata Pelajaran (Kode / Nama /
                                     Kelas)</label>
@@ -1887,13 +1904,14 @@
                                             <th>Kode</th>
                                             <th>Nama Mata Pelajaran</th>
                                             <th>Kelas</th>
+                                            <th class="center">Tampil Rapor</th>
                                             <th class="center">KKM</th>
                                             <th class="center">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="mp-table-body">
                                         <tr>
-                                            <td colspan="5" class="empty-state">Memuat…</td>
+                                            <td colspan="6" class="empty-state">Memuat…</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -1902,7 +1920,7 @@
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
                                     <h4 class="text-subhead">Tambah / Ubah Mata Pelajaran</h4>
                                 </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
                                     <div><label for="mp-kode" class="field-label">Kode Mapel</label><input type="text"
                                             id="mp-kode" class="input-field" maxlength="24" placeholder="mis. MTK">
                                     </div>
@@ -1910,6 +1928,11 @@
                                             id="mp-nama" class="input-field" placeholder="Matematika"></div>
                                     <div><label for="mp-kelas" class="field-label">Kelas</label><input type="text"
                                             id="mp-kelas" class="input-field" placeholder="mis. VII A"></div>
+                                    <div><label for="mp-tampil" class="field-label">Tampil Rapor</label><select id="mp-tampil" class="input-field">
+                                            <option value="SEMUA">Semua (STS &amp; SAS)</option>
+                                            <option value="STS">Hanya Rapor STS</option>
+                                            <option value="SAS">Hanya Rapor SAS</option>
+                                        </select></div>
                                     <div><label for="mp-kkm" class="field-label">KKM (0–100)</label><input type="number"
                                             id="mp-kkm" class="input-field" min="0" max="100" value="80"></div>
                                 </div>

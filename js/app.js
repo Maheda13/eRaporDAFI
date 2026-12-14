@@ -311,10 +311,10 @@
     ekstra: {
       label: 'Nilai Ekstrakurikuler',
       anchor: '#e-table',
-      keyParts: ['#e-sem', '#e-thn', '#e-kelas'],
+      keyParts: ['#e-sem', '#e-thn', '#e-kelas', () => getActiveAssessmentPhase()],
       fields: ['#e-table'],
       rowFields: { '#e-table': ['tr[data-n]', ['.e-kode', '.e-val']] },
-      describe: parts => 'Kelas ' + (parts[2] || '-'),
+      describe: parts => 'Kelas ' + (parts[2] || '-') + (parts[3] ? ' (' + parts[3].toUpperCase() + ')' : ''),
       onRestore: () => {
         $$('#e-table .eks-entry').forEach(entry => {
           const sel = entry.querySelector('.e-kode'), prevEl = entry.querySelector('.eks-desc-preview');
@@ -348,7 +348,7 @@
   function draftKeyOf(name, parts) {
     const def = DRAFT_DEFS_[name];
     if (!def) return '';
-    return (parts || def.keyParts.map(s => $(s)?.value || '')).join('|');
+    return (parts || def.keyParts.map(s => (typeof s === 'function' ? s() : ($(s)?.value || '')))).join('|');
   }
   function draftFullKey(name, key) {
     return DRAFT_NS_ + name + '.' + (key !== undefined ? key : draftKeyOf(name));
@@ -1473,8 +1473,8 @@
       switchNilaiViewManual: () => switchNilaiView('m'), switchNilaiViewUpload: () => switchNilaiView('u'),
       openMaintenanceAdminLogin, openMaintenanceSettings, cancelRolePicker, pickLoginRole,
       saveCapaian, resetCapaianForm, editCapaianRow, clearCapaianRow, autoFixCapaian, autoFixCapaianSas, copyStsToSas,
-      saveNilaiManual, uploadNilai, downloadGradeTemplate, restoreGradeDraft, discardGradeDraft,
-      saveAbsen, saveCatatanWali, saveEkstra, addEkstraEntry, removeEkstraEntry, loadStatus,
+      saveNilaiManual, applyUhLocks, bulkUnlockUhMapel, bulkUnlockUhAll, uploadNilai, downloadGradeTemplate, restoreGradeDraft, discardGradeDraft,
+      saveAbsen, saveCatatanWali, saveEkstra, copyEkstraStsToSas, addEkstraEntry, removeEkstraEntry, loadStatus,
       downloadTahfidzTemplate, uploadTahfidzExcel, saveTahfidz,
       resetKokurikulerForm, saveKokurikulerKegiatan, selectKokurikulerAct, editKokurikulerAct, deleteKokurikulerAct,
       applyKokurikulerPreset, selectAllKokClasses, clearKokClasses,
@@ -3921,6 +3921,71 @@
       else checkAndLoadNilai();
     }
   }
+  function isUhLockedInRow(rowObj, key) {
+    if (!rowObj || !scoreValid(rowObj[key])) return false;
+    if (Array.isArray(rowObj.lockedUhs)) return rowObj.lockedUhs.indexOf(key) >= 0;
+    return true;
+  }
+  function updateUhLockAdminBar(data) {
+    const bar = $('#n-uh-lock-bar');
+    if (!bar) return;
+    const show = !!(USER && USER.role === 'Admin' && activeNilaiMode === 'sas' && Array.isArray(data) && data.length && !isCurrentNilaiSasOnly());
+    bar.classList.toggle('hidden', !show);
+    if (!show) return;
+    const lockedSet = new Set();
+    data.forEach(r => {
+      ['uh1','uh2','uh3','uh4','uh5'].forEach(k => {
+        if (isUhLockedInRow(r, k)) lockedSet.add(k);
+      });
+    });
+    ['uh1','uh2','uh3','uh4','uh5'].forEach(k => {
+      const cb = $('#uh-lock-' + k);
+      if (cb) cb.checked = lockedSet.has(k);
+    });
+    if ($('#n-uh-lock-status')) $('#n-uh-lock-status').textContent = '';
+  }
+  async function applyUhLocks(button) {
+    if (!USER || USER.role !== 'Admin') return toast('Hanya Admin yang dapat mengubah kunci UH STS.', false);
+    let f; try { f = getGradeFilters(); } catch (e) { return toast(e.message, false); }
+    const lockedCols = ['uh1','uh2','uh3','uh4','uh5'].filter(k => $('#uh-lock-' + k)?.checked);
+    const labelTxt = lockedCols.length ? lockedCols.map(k => k.toUpperCase()).join(', ') : 'Tidak ada (semua UH terbuka)';
+    if (!await confirmBar('Terapkan kunci UH STS untuk ' + f.mn + ' kelas ' + f.k + ' → ' + labelTxt + '?', 'Terapkan Kunci UH')) return;
+    setBusy(button || $('[data-action="applyUhLocks"]'), true, 'Menerapkan…');
+    try {
+      const res = await api('setUhLockColumns', { kelas: f.k, kodeMapel: f.m, semester: f.s, tahunAjaran: f.t, lockedCols });
+      await loadNilaiTable(f.k, f.m, f.s, f.t);
+      safeMsg('n-uh-lock-status', 'Kunci UH diperbarui (' + (res.updated || 0) + ' siswa): ' + labelTxt + '.', true);
+    } catch (e) {
+      safeMsg('n-uh-lock-status', e.message, false);
+    } finally {
+      setBusy(button || $('[data-action="applyUhLocks"]'), false);
+    }
+  }
+  async function runBulkUnlockUhByTimestamp(scopeAll, button) {
+    if (!USER || USER.role !== 'Admin') return toast('Hanya Admin yang dapat membuka kunci massal UH STS.', false);
+    const s = $('#n-sem')?.value || '', t = $('#n-thn')?.value || '';
+    const kode = $('#n-mapel')?.value || '';
+    const namaMapel = $('#n-mapel option:checked')?.textContent || kode;
+    if (!s || !t) return toast('Periode semester & tahun ajaran belum tersedia.', false);
+    if (!scopeAll && !kode) return toast('Pilih mata pelajaran terlebih dahulu.', false);
+    const targetTxt = scopeAll ? 'SEMUA mata pelajaran di seluruh kelas' : ('mata pelajaran ' + namaMapel + ' di seluruh kelas');
+    if (!await confirmBar('Buka kunci massal semua nilai UH untuk ' + targetTxt + ' pada baris dengan Timestamp > Tanggal Rapor STS (baris <= Tgl STS tetap terkunci)?', 'Buka Kunci Massal')) return;
+    setBusy(button, true, 'Memproses…');
+    try {
+      const res = await api('bulkUnlockUhByStsTimestamp', {
+        semester: s, tahunAjaran: t,
+        kodeMapel: scopeAll ? 'ALL' : kode
+      });
+      if ($('#n-kelas')?.value && kode) await loadNilaiTable($('#n-kelas').value, kode, s, t);
+      safeMsg('n-uh-lock-status', 'Buka kunci massal selesai (batas ' + res.cutoffDate + '): ' + (res.unlockedRows || 0) + ' baris pasca-STS dibuka, ' + (res.lockedPreStsRows || 0) + ' baris pra-STS tetap terkunci (' + (res.updated || 0) + ' diperbarui).', true);
+    } catch (e) {
+      safeMsg('n-uh-lock-status', e.message, false);
+    } finally {
+      setBusy(button, false);
+    }
+  }
+  function bulkUnlockUhMapel(button) { return runBulkUnlockUhByTimestamp(false, button || $('[data-action="bulkUnlockUhMapel"]')); }
+  function bulkUnlockUhAll(button) { return runBulkUnlockUhByTimestamp(true, button || $('[data-action="bulkUnlockUhAll"]')); }
   function renderNilaiTableRows(data, s, t) {
     const area = $('#n-table-area');
     if (!area) return;
@@ -3933,7 +3998,7 @@
       info.innerHTML = isSas
         ? (sasOnlyMapel
           ? '<i class="fas fa-calendar-check" aria-hidden="true"></i> <span><b>Mapel Khusus Rapor SAS:</b> Mata pelajaran ini hanya tampil di Rapor SAS (tidak memakai nilai STS). Isi nilai <b>UH 1–5</b> dan <b>SAS</b> untuk menghitung Nilai Akhir SAS.</span>'
-          : '<i class="fas fa-lock" aria-hidden="true"></i> <span><b>Mode SAS Aktif:</b> Nilai <b>STS ≥ 80</b> dan kolom <b>UH 1–5</b> yang sudah terisi sebelumnya terkunci otomatis. Nilai <b>STS &lt; 80</b> (remidi) dan kolom UH yang masih kosong tetap terbuka bersama kolom <b>SAS</b>.</span>')
+          : '<i class="fas fa-lock" aria-hidden="true"></i> <span><b>Mode SAS Aktif:</b> Nilai <b>STS ≥ 80</b> dan kolom <b>UH 1–5</b> yang tersimpan dari periode STS terkunci otomatis. Nilai <b>STS &lt; 80</b> (remidi), kolom UH baru setelah STS, dan kolom <b>SAS</b> tetap terbuka untuk diisi atau diubah.</span>')
         : '<i class="fas fa-pen" aria-hidden="true"></i> <span><b>Mode STS Aktif:</b> Isi nilai <b>UH 1–5</b> dan <b>STS</b>. Nilai SAS dipisahkan pada tab <b>Mode SAS</b> (nilai SAS tersimpan tidak berubah saat menyimpan dari tab ini).</span>';
     }
     const fHint = $('#n-formula-hint');
@@ -3941,6 +4006,7 @@
       fHint.textContent = formatWeightFormulaNote(s, t) + (sasOnlyMapel ? ' · Mapel khusus SAS: bobot dihitung dari komponen UH & SAS tanpa STS.' : '');
       fHint.classList.remove('hidden');
     }
+    updateUhLockAdminBar(data);
     if (!data || !data.length) { area.innerHTML = '<div class="empty-state">Belum ada siswa pada kelas ini.</div>'; return; }
     const tableMinWidth = (isSas && proyekOn) ? 880 : (isSas || proyekOn) ? 810 : 740;
     let html = '<table class="data-table" style="min-width:' + tableMinWidth + 'px"><thead><tr><th rowspan="2" class="sticky sticky-end">Nama Siswa</th><th colspan="5" class="center">Ulangan Harian</th>'
@@ -3953,10 +4019,10 @@
         + '<td class="sticky sticky-end" style="white-space:nowrap"><span class="font-semibold" title="' + esc(r.nama) + '">' + esc(r.nama) + '</span><span class="mono text-xs text-gray-500 font-normal">' + esc(r.nis) + '</span></td>';
       [1,2,3,4,5].forEach(i => {
         const val = r['uh' + i] ?? '';
-        const lockedUh = isSas && scoreValid(val);
+        const lockedUh = isSas && isUhLockedInRow(r, 'uh' + i);
         html += '<td class="center" style="padding:.4rem .3rem"><input type="number" inputmode="decimal" class="grade-input uh' + i + (lockedUh ? ' grade-locked' : '') + '"'
           + ' value="' + esc(val) + '" data-original-value="' + esc(val) + '" min="0" max="100" step="0.01"'
-          + (lockedUh ? ' disabled title="UH ' + i + ' sudah terisi sebelumnya dan dikunci di Mode SAS"' : '')
+          + (lockedUh ? ' disabled title="UH ' + i + ' dari periode STS (terkunci di Mode SAS)"' : '')
           + ' aria-label="UH ' + i + ' — ' + esc(r.nama) + (lockedUh ? ' (terkunci)' : '') + '"></td>';
       });
       const stsLocked = (isSas && scoreValid(r.sts) && Number(r.sts) >= 80) || (sasOnlyMapel && !scoreValid(r.sts));
@@ -4058,14 +4124,6 @@
         if (activeNilaiMode === 'sas') renderNilaiTableRows(CURRENT_GRADE_ROWS, f.s, f.t);
       } else if (activeNilaiMode === 'sas') {
         $$('#n-table-area tr[data-nis]').forEach(tr => {
-          ['uh1','uh2','uh3','uh4','uh5'].forEach(c => {
-            const inp = tr.querySelector('.' + c);
-            if (inp && !inp.disabled && inp.value !== '') {
-              inp.disabled = true;
-              inp.classList.add('grade-locked');
-              inp.title = 'Sudah terisi sebelumnya (terkunci di mode SAS)';
-            }
-          });
           const stsInp = tr.querySelector('.sts');
           if (stsInp && !stsInp.disabled && scoreValid(stsInp.value) && Number(stsInp.value) >= 80) {
             stsInp.disabled = true;
@@ -4126,7 +4184,7 @@
           : ['uh1','uh2','uh3','uh4','uh5','sts'];
         const stsLocked = isSas && scoreValid(prev.sts) && Number(prev.sts) >= 80;
         keys.forEach((key,j)=>{
-          if (isSas && ((key === 'sts' && stsLocked) || (key.startsWith('uh') && scoreValid(prev[key])))) {
+          if (isSas && ((key === 'sts' && stsLocked) || (key.startsWith('uh') && isUhLockedInRow(prev, key)))) {
             const cellNorm = normC(row[j+2]);
             if (cellNorm !== '' && cellNorm !== normC(prev[key])) {
               skippedLockedCount++;
@@ -4457,6 +4515,70 @@
     if (prev) prev.textContent = '-';
     draftTouch('ekstra');
   }
+  let EKSTRA_STS_BY_NIS = {};
+  let EKSTRA_LAST_PHASE = 'sts';
+  function populateEkstraRowEntries(rowEl, items) {
+    if (!rowEl) return;
+    const listWrap = rowEl.querySelector('.eks-list');
+    if (!listWrap) return;
+    const src = (items && items.length) ? items : [null];
+    listWrap.innerHTML = src.map(it => buildEkstraEntryHtml(it)).join('');
+    const entries = listWrap.querySelectorAll('.eks-entry');
+    src.forEach((it, i) => {
+      if (!it || !entries[i]) return;
+      const eSel = entries[i].querySelector('.e-kode'), vSel = entries[i].querySelector('.e-val'), prevEl = entries[i].querySelector('.eks-desc-preview');
+      if (eSel && it.kodeEkstra) {
+        eSel.value = it.kodeEkstra;
+        if (eSel.value !== it.kodeEkstra) {
+          const opt = document.createElement('option');
+          opt.value = it.kodeEkstra;
+          opt.textContent = it.kodeEkstra + ' (arsip master)';
+          eSel.appendChild(opt);
+          eSel.value = it.kodeEkstra;
+        }
+      }
+      if (vSel) vSel.value = it.nilai || '';
+      if (prevEl) prevEl.textContent = getEkstraMasterDesc(it.kodeEkstra) || it.deskripsi || '-';
+    });
+  }
+  function formatEkstraStsRefText(stsItems) {
+    if (!stsItems || !stsItems.length) return '';
+    return 'STS: ' + stsItems.map(it => {
+      const m = (DATA.ekstrakurikuler || []).find(e => String(e[0]).toUpperCase() === String(it.kodeEkstra).toUpperCase());
+      return (m ? m[1] : it.kodeEkstra) + ' (' + (it.nilai || '-') + ')';
+    }).join(', ');
+  }
+  function updateEkstraModeBanner(phase, hasSavedSas, hasAnySts) {
+    const info = $('#e-mode-info');
+    const copyBtn = $('#e-copy-sts-btn');
+    const isSas = phase === 'sas';
+    if (copyBtn) copyBtn.classList.toggle('hidden', !isSas || !hasAnySts || isPageReadOnly('p-ekstra'));
+    if (!info) return;
+    info.classList.remove('hidden');
+    if (!isSas) {
+      info.innerHTML = '<i class="fas fa-pen" aria-hidden="true"></i> <span><b>Mode Ekstrakurikuler STS:</b> Nilai disimpan khusus untuk <b>Rapor Tengah Semester (STS)</b>.</span>';
+      return;
+    }
+    if (hasSavedSas) {
+      info.innerHTML = '<i class="fas fa-check-circle" aria-hidden="true"></i> <span><b>Mode Ekstrakurikuler SAS Aktif:</b> Data di bawah tersimpan khusus untuk <b>Rapor Akhir Semester (SAS)</b> (terpisah dari nilai STS).</span>';
+    } else if (hasAnySts) {
+      info.innerHTML = '<i class="fas fa-copy" aria-hidden="true"></i> <span><b>Mode Ekstrakurikuler SAS Aktif (Belum Tersimpan):</b> Formulir diisi awal dari nilai <b>STS</b> agar lebih cepat. Sesuaikan kegiatan/predikat bila berubah, lalu klik <b>Simpan Ekstra</b>.</span>';
+    } else {
+      info.innerHTML = '<i class="fas fa-calendar-check" aria-hidden="true"></i> <span><b>Mode Ekstrakurikuler SAS Aktif:</b> Nilai akan disimpan khusus untuk <b>Rapor Akhir Semester (SAS)</b> tanpa menimpa data STS.</span>';
+    }
+  }
+  async function copyEkstraStsToSas() {
+    if (isPageReadOnly('p-ekstra')) return toast('Hanya Wali Kelas yang dapat mengisi nilai Ekstrakurikuler siswa.', false);
+    const rows = $$('#e-table tr[data-n]');
+    if (!rows.length) return toast('Muat data siswa terlebih dahulu.', false);
+    const hasSts = Object.values(EKSTRA_STS_BY_NIS).some(list => list && list.length);
+    if (!hasSts) return toast('Belum ada data ekstrakurikuler STS pada kelas ini.', false);
+    if (!await confirmBar('Salin ulang seluruh pilihan & nilai ekstrakurikuler STS ke formulir SAS saat ini?', 'Salin dari STS')) return;
+    rows.forEach(tr => populateEkstraRowEntries(tr, EKSTRA_STS_BY_NIS[tr.dataset.n] || []));
+    applyReadOnlyContainer('#e-table', 'p-ekstra');
+    draftTouch('ekstra');
+    safeMsg('e-status', 'Data ekstrakurikuler STS disalin ke formulir SAS. Periksa lalu klik Simpan Ekstra.', true);
+  }
   async function loadEkstra() {
     const admBox = $('#e-admin-master-box');
     if (admBox) {
@@ -4467,47 +4589,45 @@
     const kelas = $('#e-kelas').value, semester = $('#e-sem').value, tahunAjaran = $('#e-thn').value;
     if (!kelas) return;
     const seq = ++ekstraSeq;
+    const phase = getActiveAssessmentPhase();
+    EKSTRA_LAST_PHASE = phase;
     try {
       const [data, saved] = await Promise.all([
         api('getSiswaByKelas', { kelas }),
-        (semester && tahunAjaran) ? api('getNilaiEkstra', { kelas, semester, tahunAjaran }) : Promise.resolve([])
+        (semester && tahunAjaran) ? api('getNilaiEkstra', { kelas, semester, tahunAjaran, jenisPhase: phase.toUpperCase() }) : Promise.resolve([])
       ]);
       if (seq !== ekstraSeq) return;
       const byNis = {};
-      (saved || []).forEach(x => { byNis[x.nis] = x.items || []; });
-      let html = '<table class="data-table" style="min-width:740px"><thead><tr><th class="sticky sticky-end" style="width:190px;min-width:165px">Nama Siswa</th><th>Kegiatan Ekstrakurikuler, Nilai &amp; Deskripsi Standar</th></tr></thead><tbody>';
+      EKSTRA_STS_BY_NIS = {};
+      let hasSavedTarget = false;
+      let hasAnySts = false;
+      (saved || []).forEach(x => {
+        byNis[x.nis] = x.items || [];
+        EKSTRA_STS_BY_NIS[x.nis] = x.stsItems || [];
+        if ((x.items || []).length) hasSavedTarget = true;
+        if ((x.stsItems || []).length) hasAnySts = true;
+      });
+      const autoPrefillFromSts = phase === 'sas' && !hasSavedTarget && hasAnySts;
+      updateEkstraModeBanner(phase, hasSavedTarget, hasAnySts);
+      let html = '<table class="data-table" style="min-width:740px"><thead><tr><th class="sticky sticky-end" style="width:190px;min-width:165px">Nama Siswa</th><th>Kegiatan Ekstrakurikuler, Nilai &amp; Deskripsi Standar (' + (phase === 'sas' ? 'SAS' : 'STS') + ')</th></tr></thead><tbody>';
       data.forEach(r => {
-        const items = byNis[r.nis] && byNis[r.nis].length ? byNis[r.nis] : [null];
+        const savedItems = byNis[r.nis] || [];
+        const stsItems = EKSTRA_STS_BY_NIS[r.nis] || [];
+        const items = savedItems.length ? savedItems : (autoPrefillFromSts && stsItems.length ? stsItems : [null]);
         r.__items = items;
+        const stsRef = phase === 'sas' ? formatEkstraStsRefText(stsItems) : '';
         html += '<tr data-n="' + esc(r.nis) + '"><td class="font-semibold sticky sticky-end" style="vertical-align:top;max-width:210px">' + esc(r.nama)
-             + '<div class="mono text-xs text-gray-500">' + esc(r.nis) + '</div></td>'
+             + '<div class="mono text-xs text-gray-500">' + esc(r.nis) + '</div>'
+             + (stsRef ? '<div class="text-xs text-gray-500 font-normal mt-1" style="white-space:normal">' + esc(stsRef) + '</div>' : '') + '</td>'
              + '<td><div class="eks-list">' + items.map(it => buildEkstraEntryHtml(it)).join('') + '</div>'
              + '<button type="button" data-action="addEkstraEntry" class="btn-secondary eks-add-btn ro-hide"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Tambah Ekstra</button></td></tr>';
       });
       $('#e-table').innerHTML = html + '</tbody></table>';
-      $$('#e-table tr[data-n]').forEach((row, idx) => {
-        const items = data[idx].__items || [];
-        const entries = row.querySelectorAll('.eks-entry');
-        items.forEach((it, i) => {
-          if (!it || !entries[i]) return;
-          const eSel = entries[i].querySelector('.e-kode'), vSel = entries[i].querySelector('.e-val'), prevEl = entries[i].querySelector('.eks-desc-preview');
-          if (eSel && it.kodeEkstra) {
-            eSel.value = it.kodeEkstra;
-            if (eSel.value !== it.kodeEkstra) {
-              const opt = document.createElement('option');
-              opt.value = it.kodeEkstra;
-              opt.textContent = it.kodeEkstra + ' (arsip master)';
-              eSel.appendChild(opt);
-              eSel.value = it.kodeEkstra;
-            }
-          }
-          if (vSel) vSel.value = it.nilai || '';
-          if (prevEl) prevEl.textContent = getEkstraMasterDesc(it.kodeEkstra) || it.deskripsi || '-';
-        });
-      });
-      safeMsg('e-status', data.length + ' siswa dimuat.', true);
+      $$('#e-table tr[data-n]').forEach((row, idx) => populateEkstraRowEntries(row, data[idx].__items || []));
+      safeMsg('e-status', autoPrefillFromSts ? ('Draf awal diisi dari STS (' + data.length + ' siswa) — klik Simpan Ekstra untuk menyimpan nilai SAS.') : (data.length + ' siswa dimuat (' + phase.toUpperCase() + ').'), true);
       applyReadOnlyContainer('#e-table', 'p-ekstra');
       draftSetBaseline('ekstra');
+      if (autoPrefillFromSts && !isPageReadOnly('p-ekstra')) draftTouch('ekstra');
       draftOfferRestore('ekstra');
     } catch (e) { safeMsg('e-status', e.message, false); }
   }
@@ -4515,6 +4635,7 @@
     if (isPageReadOnly('p-ekstra')) return toast('Hanya Wali Kelas yang dapat mengisi nilai Ekstrakurikuler siswa.', false);
     const semester = $('#e-sem').value, tahunAjaran = $('#e-thn').value;
     if (!$('#e-kelas').value || !semester || !tahunAjaran) return toast('Pilih kelas, semester, dan tahun.', false);
+    const phase = getActiveAssessmentPhase();
     const rows = [], replaceForNisList = [], errs = [];
     $$('#e-table tr[data-n]').forEach(r => {
       const nis = r.dataset.n;
@@ -4542,8 +4663,10 @@
     if (errs.length) return safeMsg('e-status', errs[0], false);
     setBusy(button || $('[data-action="saveEkstra"]'), true, 'Menyimpan…');
     try {
-      const r = await api('saveNilaiEkstra', { rows, semester, tahunAjaran, replaceForNisList });
-      safeMsg('e-status', r.saved + ' nilai tersimpan' + (r.deleted ? (', ' + r.deleted + ' entri lama dihapus.') : '.'), true);
+      const r = await api('saveNilaiEkstra', { rows, semester, tahunAjaran, replaceForNisList, jenisPhase: phase.toUpperCase() });
+      const savedPhase = r.phase || phase.toUpperCase();
+      updateEkstraModeBanner(phase, savedPhase === 'SAS', Object.values(EKSTRA_STS_BY_NIS).some(list => list && list.length));
+      safeMsg('e-status', r.saved + ' nilai ekstrakurikuler ' + savedPhase + ' tersimpan' + (r.deleted ? (', ' + r.deleted + ' entri lama dihapus.') : '.'), true);
       draftCommitSaved('ekstra');
     } catch (e) { safeMsg('e-status', e.message, false); }
     finally { setBusy(button || $('[data-action="saveEkstra"]'), false); }
@@ -6928,8 +7051,11 @@
       }
     }
     if (eksBox) {
-      eksBox.innerHTML = '<b>Ekstrakurikuler:</b><br>' + ((p.ekstrakurikuler || []).length
-        ? p.ekstrakurikuler.map(e => esc(e.nama) + ' (Predikat ' + esc(e.nilai) + ')' + (e.deskripsi ? ' — ' + esc(e.deskripsi) : '')).join('<br>')
+      const eksDisplayList = (p.isAktif && activePortalPhase === 'sts')
+        ? (p.ekstrakurikulerSts || p.ekstrakurikuler || [])
+        : ((p.ekstrakurikulerSas && p.ekstrakurikulerSas.length) ? p.ekstrakurikulerSas : (!p.isAktif ? (p.ekstrakurikuler || []) : []));
+      eksBox.innerHTML = '<b>Ekstrakurikuler' + (p.isAktif ? ' (' + (activePortalPhase === 'sas' ? 'SAS' : 'STS') + ')' : '') + ':</b><br>' + (eksDisplayList.length
+        ? eksDisplayList.map(e => esc(e.nama) + ' (Predikat ' + esc(e.nilai) + ')' + (e.deskripsi ? ' — ' + esc(e.deskripsi) : '')).join('<br>')
         : 'Belum ada data ekstrakurikuler.');
     }
     const abs = p.absensi || { s: 0, i: 0, a: 0 };
@@ -6987,7 +7113,7 @@
           capaian: isSts ? (n.capaianSts || '') : (n.capaianSas || ''), kkm: n.kkm
         })),
       absensi: p.absensi || { s: 0, i: 0, a: 0 },
-      ekstrakurikuler: p.ekstrakurikuler || [],
+      ekstrakurikuler: isSts ? (p.ekstrakurikulerSts || p.ekstrakurikuler || []) : (p.ekstrakurikulerSas || []),
       kokurikuler: p.kokurikuler || [],
       catatanWali: p.catatanWali || { spiritual: '', sosial: '', catatan: '', keputusan: '' },
       meta: {

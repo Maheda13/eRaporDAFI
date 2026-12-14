@@ -397,13 +397,12 @@
                             <p class="value" id="dash-nilai">0</p>
                         </div>
                     </div>
-                    <!-- Daftar tugas guru & wali kelas — tampilan Board Kanban 3 kolom ala Notion -->
+                    <!-- Daftar tugas guru & wali kelas — tampilan Daftar Minimalis + toggle Lihat Selesai -->
                     <div id="dash-workbench" class="hidden mt-5">
                         <div class="card-shadow">
                             <div class="section-head">
                                 <h4 id="dash-workbench-title">Tugas Saya</h4>
-                                <span class="hint" id="dash-workbench-hint">Kelas × mata pelajaran yang Anda ampu ·
-                                    periode berjalan</span>
+                                <span class="hint" id="dash-workbench-hint">Klik baris tugas untuk langsung mengisi</span>
                             </div>
                             <div id="wb-toolbar" class="wb-toolbar hidden">
                                 <div class="wb-overall">
@@ -773,7 +772,7 @@
                                     memilih ekstra &amp; mengisi nilai</span>
                             </div>
                             <div class="table-wrap mb-4">
-                                <table class="data-table">
+                                <table class="data-table" style="min-width:600px">
                                     <thead>
                                         <tr>
                                             <th style="width:110px">Kode</th>
@@ -1089,7 +1088,7 @@
                     <div class="card-shadow">
                         <div class="section-head">
                             <h4>Papan Pemantau Status Input</h4>
-                            <span class="hint">Kelengkapan nilai per kelas</span>
+                            <span id="s-hint" class="hint">Kelengkapan nilai per kelas</span>
                         </div>
                         <div class="filter-bar">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">

@@ -344,11 +344,14 @@
     }
   };
 
+  function draftKeyPartValue(part) {
+    return typeof part === 'function' ? part() : ($(part)?.value || '');
+  }
   /** Nilai kunci draft = gabungan nilai select penentu target (saat ini). */
   function draftKeyOf(name, parts) {
     const def = DRAFT_DEFS_[name];
     if (!def) return '';
-    return (parts || def.keyParts.map(s => (typeof s === 'function' ? s() : ($(s)?.value || '')))).join('|');
+    return (parts || def.keyParts.map(draftKeyPartValue)).join('|');
   }
   function draftFullKey(name, key) {
     return DRAFT_NS_ + name + '.' + (key !== undefined ? key : draftKeyOf(name));
@@ -409,7 +412,7 @@
     // Dipakai untuk mengembalikan pilihan bila konfirmasi tinggalkan form dibatalkan,
     // termasuk ketika focusin tidak terpicu (perubahan programatis/nav).
     const def = DRAFT_DEFS_[name];
-    if (def && def.keyParts) def.keyParts.forEach(sel => selectRemember($(sel)));
+    if (def && def.keyParts) def.keyParts.forEach(sel => { if (typeof sel === 'string') selectRemember($(sel)); });
     draftPaintIndicator(name);
   }
   /** Setelah simpan ke server berhasil: baseline baru + draft usang dibuang. */
@@ -433,7 +436,7 @@
     if (!key) return;
     try {
       if (!draftIsDirty(name)) { sessionStorage.removeItem(draftFullKey(name, key)); return; }
-      const parts = keyOverride !== undefined ? key.split('|') : def.keyParts.map(s => $(s)?.value || '');
+      const parts = keyOverride !== undefined ? key.split('|') : def.keyParts.map(draftKeyPartValue);
       sessionStorage.setItem(draftFullKey(name, key), JSON.stringify({
         t: Date.now(), label: def.describe(parts),
         v: draftSnapshotOf(name)
@@ -1772,21 +1775,6 @@
     if (pageId === 'p-kokurikuler' && el) {
       el.classList.toggle('is-waka-kurikulum', isKokWaka());
       el.classList.toggle('is-kok-walas', isKokWalas());
-      const kNotice = $('#k-role-notice');
-      if (kNotice) {
-        if (isKokWaka()) {
-          kNotice.textContent = 'Peran Waka Kurikulum: pilih program kokurikuler dan tetapkan ke kelas sasaran (Tab 1), lalu susun kalimat rapor per tahap pada Tab 3. Pengisian nilai siswa dilakukan oleh Wali Kelas pada Tab 2.';
-          kNotice.classList.remove('hidden');
-        } else if (isKokWalas()) {
-          kNotice.textContent = 'Peran Wali Kelas: program kokurikuler kelas Anda ditetapkan oleh Waka Kurikulum. Pilih kegiatan lalu isi tahapan pencapaian beserta deskripsi siswa di Tab 2 — teks rapor tersusun otomatis dari nilai dimensi.';
-          kNotice.classList.remove('hidden');
-        } else if (USER && (USER.role === 'Admin' || USER.role === 'Waka Kesiswaan')) {
-          kNotice.textContent = 'Mode Pantau / Baca Saja: program dan kalimat rapor kokurikuler dikelola oleh Waka Kurikulum, nilai siswa diisi oleh Wali Kelas.';
-          kNotice.classList.remove('hidden');
-        } else {
-          kNotice.classList.add('hidden');
-        }
-      }
       if (isKokWalas() && USER && USER.waliKelasOf && $('#k-kelas')) {
         $('#k-kelas').value = USER.waliKelasOf;
       }
@@ -1794,9 +1782,8 @@
     if (pageId === 'p-capaian') {
       const box = $('#c-ro-notice');
       if (box) {
-        const phaseLbl = getActiveAssessmentPhase() === 'sas' ? 'SAS' : 'STS';
         if (ro && USER && USER.role === 'Admin') {
-          box.textContent = 'Mode Baca Saja (Admin) · Masa ' + phaseLbl + ': Deskripsi capaian diisi oleh Guru Mapel pengampu.';
+          box.textContent = 'Mode Baca Saja';
           box.classList.remove('hidden');
         } else {
           box.classList.add('hidden');
@@ -1808,7 +1795,7 @@
       const box = $('#n-ro-notice');
       if (box) {
         if (ro && USER && USER.role === 'Admin') {
-          box.textContent = 'Mode Baca Saja (Admin): Nilai akademik diisi oleh Guru Mapel pengampu.';
+          box.textContent = 'Mode Baca Saja';
           box.classList.remove('hidden');
         } else {
           box.classList.add('hidden');
@@ -1820,7 +1807,7 @@
       const box = $('#a-ro-notice');
       if (box) {
         if (ro && USER) {
-          box.textContent = 'Mode Baca Saja: Absensi, penilaian sikap, dan catatan wali diisi oleh Wali Kelas.';
+          box.textContent = 'Mode Baca Saja';
           box.classList.remove('hidden');
         } else {
           box.classList.add('hidden');
@@ -1831,7 +1818,7 @@
       const box = $('#t-ro-notice');
       if (box) {
         if (ro && USER) {
-          box.textContent = 'Mode Baca Saja: Capaian hafalan & tashih santri diisi oleh Wali Kelas.';
+          box.textContent = 'Mode Baca Saja';
           box.classList.remove('hidden');
         } else {
           box.classList.add('hidden');
@@ -1841,11 +1828,8 @@
     if (pageId === 'p-ekstra') {
       const box = $('#e-ro-notice');
       if (box) {
-        if (USER && (USER.role === 'Admin' || USER.role === 'Waka Kesiswaan')) {
-          box.textContent = 'Mode Kelola Jenis Ekstra (' + USER.role + '): Jenis & deskripsi standar diatur di atas; pemilihan ekstra & nilai anak diisi oleh Wali Kelas.';
-          box.classList.remove('hidden');
-        } else if (ro) {
-          box.textContent = 'Mode Baca Saja: Daftar ekstrakurikuler siswa hanya dapat dilihat.';
+        if (ro && (!USER || (USER.role !== 'Admin' && USER.role !== 'Waka Kesiswaan'))) {
+          box.textContent = 'Mode Baca Saja';
           box.classList.remove('hidden');
         } else {
           box.classList.add('hidden');
@@ -2971,11 +2955,7 @@
     const seq = ++workbenchSeq;   // pemanggil bersaing → hanya yang terakhir merender
     const isWali = USER && USER.role === 'Wali Kelas';
     const title = $('#dash-workbench-title');
-    const hint = $('#dash-workbench-hint');
     if (title) title.textContent = isWali ? 'Pantauan Kelas Saya' : 'Tugas Saya';
-    if (hint) hint.textContent = isWali
-      ? 'Progres nilai kelas Anda · klik baris untuk membuka rincian'
-      : 'Klik baris tugas untuk langsung mengisi nilai atau capaian';
     area.replaceChildren();
     let d;
     try {
@@ -3907,12 +3887,6 @@
     $('#nilai-doc-sts')?.setAttribute('aria-selected', String(!isSas));
     $('#nilai-doc-sas')?.setAttribute('aria-selected', String(isSas));
     scheduleTabSync();
-    const info = $('#n-mode-info');
-    if (info) {
-      info.innerHTML = isSas
-        ? '<i class="fas fa-lock" aria-hidden="true"></i> <span><b>Mode SAS Aktif:</b> Nilai <b>STS ≥ 80</b> dan kolom <b>UH 1–5</b> yang sudah terisi sebelumnya terkunci otomatis. Nilai <b>STS &lt; 80</b> (remidi) dan kolom UH yang masih kosong tetap terbuka bersama kolom <b>SAS</b>.</span>'
-        : '<i class="fas fa-pen" aria-hidden="true"></i> <span><b>Mode STS Aktif:</b> Isi nilai <b>UH 1–5</b> dan <b>STS</b>. Nilai SAS dipisahkan pada tab <b>Mode SAS</b> (nilai SAS tersimpan tidak berubah saat menyimpan dari tab ini).</span>';
-    }
     const s = $('#n-sem')?.value || '', t = $('#n-thn')?.value || '';
     const proyekOn = isProyekEnabled(s, t) || (CURRENT_GRADE_ROWS || []).some(r => r.proyek !== '' && r.proyek !== undefined);
     updateUploadColsNote(proyekOn);
@@ -3993,19 +3967,6 @@
     const proyekOn = isProyekEnabled(s, t) || (data || []).some(r => r.proyek !== '' && r.proyek !== undefined);
     updateUploadColsNote(proyekOn);
     const sasOnlyMapel = isCurrentNilaiSasOnly();
-    const info = $('#n-mode-info');
-    if (info) {
-      info.innerHTML = isSas
-        ? (sasOnlyMapel
-          ? '<i class="fas fa-calendar-check" aria-hidden="true"></i> <span><b>Mapel Khusus Rapor SAS:</b> Mata pelajaran ini hanya tampil di Rapor SAS (tidak memakai nilai STS). Isi nilai <b>UH 1–5</b> dan <b>SAS</b> untuk menghitung Nilai Akhir SAS.</span>'
-          : '<i class="fas fa-lock" aria-hidden="true"></i> <span><b>Mode SAS Aktif:</b> Nilai <b>STS ≥ 80</b> dan kolom <b>UH 1–5</b> yang tersimpan dari periode STS terkunci otomatis. Nilai <b>STS &lt; 80</b> (remidi), kolom UH baru setelah STS, dan kolom <b>SAS</b> tetap terbuka untuk diisi atau diubah.</span>')
-        : '<i class="fas fa-pen" aria-hidden="true"></i> <span><b>Mode STS Aktif:</b> Isi nilai <b>UH 1–5</b> dan <b>STS</b>. Nilai SAS dipisahkan pada tab <b>Mode SAS</b> (nilai SAS tersimpan tidak berubah saat menyimpan dari tab ini).</span>';
-    }
-    const fHint = $('#n-formula-hint');
-    if (fHint) {
-      fHint.textContent = formatWeightFormulaNote(s, t) + (sasOnlyMapel ? ' · Mapel khusus SAS: bobot dihitung dari komponen UH & SAS tanpa STS.' : '');
-      fHint.classList.remove('hidden');
-    }
     updateUhLockAdminBar(data);
     if (!data || !data.length) { area.innerHTML = '<div class="empty-state">Belum ada siswa pada kelas ini.</div>'; return; }
     const tableMinWidth = (isSas && proyekOn) ? 880 : (isSas || proyekOn) ? 810 : 740;
@@ -4062,7 +4023,6 @@
     CURRENT_GRADE_ROWS = [];
     const area=$('#n-table-area'); area.innerHTML='<div class="empty-state" role="status" aria-live="polite">Memuat data…</div>';
     $('#n-kpi-strip')?.classList.add('hidden');
-    $('#n-formula-hint')?.classList.add('hidden');
     $('#n-draft-banner')?.classList.add('hidden');
     try {
       const data = await api('getDataNilaiInput',{kelas:k,kodeMapel:m,semester:s,tahunAjaran:t});
@@ -4549,23 +4509,9 @@
     }).join(', ');
   }
   function updateEkstraModeBanner(phase, hasSavedSas, hasAnySts) {
-    const info = $('#e-mode-info');
     const copyBtn = $('#e-copy-sts-btn');
     const isSas = phase === 'sas';
     if (copyBtn) copyBtn.classList.toggle('hidden', !isSas || !hasAnySts || isPageReadOnly('p-ekstra'));
-    if (!info) return;
-    info.classList.remove('hidden');
-    if (!isSas) {
-      info.innerHTML = '<i class="fas fa-pen" aria-hidden="true"></i> <span><b>Mode Ekstrakurikuler STS:</b> Nilai disimpan khusus untuk <b>Rapor Tengah Semester (STS)</b>.</span>';
-      return;
-    }
-    if (hasSavedSas) {
-      info.innerHTML = '<i class="fas fa-check-circle" aria-hidden="true"></i> <span><b>Mode Ekstrakurikuler SAS Aktif:</b> Data di bawah tersimpan khusus untuk <b>Rapor Akhir Semester (SAS)</b> (terpisah dari nilai STS).</span>';
-    } else if (hasAnySts) {
-      info.innerHTML = '<i class="fas fa-copy" aria-hidden="true"></i> <span><b>Mode Ekstrakurikuler SAS Aktif (Belum Tersimpan):</b> Formulir diisi awal dari nilai <b>STS</b> agar lebih cepat. Sesuaikan kegiatan/predikat bila berubah, lalu klik <b>Simpan Ekstra</b>.</span>';
-    } else {
-      info.innerHTML = '<i class="fas fa-calendar-check" aria-hidden="true"></i> <span><b>Mode Ekstrakurikuler SAS Aktif:</b> Nilai akan disimpan khusus untuk <b>Rapor Akhir Semester (SAS)</b> tanpa menimpa data STS.</span>';
-    }
   }
   async function copyEkstraStsToSas() {
     if (isPageReadOnly('p-ekstra')) return toast('Hanya Wali Kelas yang dapat mengisi nilai Ekstrakurikuler siswa.', false);
@@ -6309,11 +6255,13 @@
     const name = document.createElement('p'); name.className = 'who'; name.textContent = 'Kelas ' + d.kelas;
     const meta = document.createElement('p'); meta.className = 'meta';
     meta.textContent = 'Arsip ' + d.semester + ' / ' + d.tahunAjaran;
-    // Rumus ditulis eksplisit — perhitungan klien tidak boleh terlihat "misterius"
-    // apalagi beda dengan rapor (jenis rapor memilih rumus berbeda di server).
-    const note = document.createElement('p'); note.className = 'meta';
-    note.textContent = formatWeightFormulaNote(d.semester, d.tahunAjaran);
-    left.append(name, meta, note);
+    const wArch = getPeriodWeightConfig(d.semester, d.tahunAjaran);
+    left.append(name, meta);
+    if (wArch && wArch.mode === 'CUSTOM') {
+      const note = document.createElement('p'); note.className = 'meta';
+      note.textContent = formatWeightFormulaNote(d.semester, d.tahunAjaran);
+      left.appendChild(note);
+    }
     const right = document.createElement('div'); right.className = 'period';
     right.innerHTML = '<span class="badge badge-neutral">ARSIP - HANYA BACA</span>';
     summary.append(left, right);
@@ -8305,16 +8253,17 @@
     const preview = $('#bw-formula-preview');
     if (!preview) return;
     if (mode !== 'CUSTOM') {
-      preview.innerHTML = 'Rumus standar aktif: <b>STS</b> = (4 × rata UH + STS) / 5 · <b>SAS</b> = (2 × rata UH + STS + SAS) / 4. Perubahan bobot hanya berlaku pada periode aktif; arsip semester lalu tidak berubah.';
+      preview.classList.add('hidden');
+      preview.textContent = '';
       return;
     }
+    preview.classList.remove('hidden');
     const uh = Number($('#bw-uh')?.value || 0);
     const sts = Number($('#bw-sts')?.value || 0);
     const sas = Number($('#bw-sas')?.value || 0);
     const proyek = Number($('#bw-proyek')?.value || 0);
     const totalAkhir = uh + sts + sas + proyek;
-    preview.textContent = 'Pratinjau Kustom — Total bobot SAS: ' + totalAkhir +
-      ' (UH=' + uh + ', STS=' + sts + ', SAS=' + sas + ', Proyek=' + proyek + '). Nilai akhir dihitung proporsional terhadap komponen yang terisi, hanya untuk semester aktif berjalan.';
+    preview.textContent = 'Total bobot SAS: ' + totalAkhir + ' (UH ' + uh + ' · STS ' + sts + ' · SAS ' + sas + ' · Proyek ' + proyek + ')';
   }
   async function saveMaintenanceSettings(button) {
     const maintenanceMode = $('#set-mnt-mode')?.value === 'true' ? 'true' : 'false';

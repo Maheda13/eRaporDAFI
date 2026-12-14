@@ -22,6 +22,7 @@
   let KOKURIKULER_CACHE = null;
   let WORKBENCH_CACHE = null;
   let WORKBENCH_KIND = 'all';
+  let WORKBENCH_SHOW_DONE = false;
   let ADMIN_CACHE = null;
   let SISWA_CACHE = [];
   let CURRENT_JOURNEY_DATA = null;
@@ -1011,6 +1012,7 @@
     KOKURIKULER_CACHE = null;
     WORKBENCH_CACHE = null;
     WORKBENCH_KIND = 'all';
+    WORKBENCH_SHOW_DONE = false;
     ADMIN_CACHE = null;
     SISWA_CACHE = [];
     TAHFIDZ_CACHE = null;
@@ -1264,6 +1266,9 @@
         raporPreviewSeq++;
         CURRENT_RAPOR_DATA = null; $('#r-preview')?.classList.add('hidden'); clearPrintResult('r-print-result');
       }
+      if ((id === 's-sem' || id === 's-thn') && userGesture) {
+        if ($('#s-sem')?.value && $('#s-thn')?.value) loadStatus();
+      }
       if ((id === 'c-sem' || id === 'c-thn') && userGesture) loadCapaian();
       if (id === 'm-kelas' || id === 'm-sem' || id === 'm-thn') { /* explicit button */ }
       if (id === 'ar-kelas' && userGesture) {
@@ -1453,6 +1458,12 @@
         if (target) { target.focus(); target.select(); return; }
       }
     });
+
+    // Hilangkan fungsi scroll pada kolom input nilai: lepas fokus input angka saat wheel agar gulir halaman tidak mengubah nilai.
+    $('#n-table-area')?.addEventListener('wheel', e => {
+      const inp = e.target && e.target.closest('input[type=number], .grade-input');
+      if (inp && document.activeElement === inp) inp.blur();
+    }, { passive: true });
   }
 
   function runAction(name, button) {
@@ -2652,20 +2663,6 @@
     if (terisi === 0 && !hasSts && !hasSas) return 'todo';
     return 'doing';
   }
-  function makeNotionBtn(iconCls, text, primary, onClick) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'notion-btn' + (primary ? ' notion-btn--primary' : '');
-    const ico = document.createElement('i');
-    ico.className = 'fas ' + iconCls;
-    ico.setAttribute('aria-hidden', 'true');
-    const lbl = document.createElement('span');
-    lbl.textContent = text;
-    btn.appendChild(ico);
-    btn.appendChild(lbl);
-    btn.onclick = onClick;
-    return btn;
-  }
   function makeWbNoticeEl(notice, sasGate) {
     if (!notice) return;
     if (!sasGate || sasGate.unlocked) { notice.classList.add('hidden'); notice.replaceChildren(); return; }
@@ -2680,6 +2677,31 @@
       : 'Tugas Mengisi Nilai SAS belum muncul karena Tanggal Pembagian Rapor STS belum diatur Operator/Admin pada menu Sekolah & Periode.';
     notice.appendChild(ico);
     notice.appendChild(txt);
+  }
+  function workbenchClassRank(kelas) {
+    const s = String(kelas || '').trim().toUpperCase();
+    // Urutkan tingkat kelas 7 -> 8 -> 9 (mendukung angka 7/8/9 maupun Romawi VII/VIII/IX).
+    const mRom = s.match(/^(?:KELAS\s+)?(VIII|VII|IX)(?:$|[\s\-_.]|[A-Z])/);
+    if (mRom) return mRom[1] === 'VII' ? 7 : mRom[1] === 'VIII' ? 8 : 9;
+    const mNum = s.match(/^(?:KELAS\s+)?([789])(?:$|[\s\-_.]|[A-Z])/);
+    if (mNum) return Number(mNum[1]);
+    return 99;
+  }
+  function compareWorkbenchTasks(a, b) {
+    const kindOrder = k => (k === 'capaian' ? 0 : k === 'sts' ? 1 : k === 'sas' ? 2 : 3);
+    const ka = kindOrder(a && a.jenis), kb = kindOrder(b && b.jenis);
+    if (ka !== kb) return ka - kb;
+    const ra = workbenchClassRank(a && a.kelas), rb = workbenchClassRank(b && b.kelas);
+    if (ra !== rb) return ra - rb;
+    const ca = String((a && a.kelas) || '').trim();
+    const cb = String((b && b.kelas) || '').trim();
+    const clsCmp = ca.localeCompare(cb, 'id', { numeric: true, sensitivity: 'base' });
+    if (clsCmp !== 0) return clsCmp;
+    const ma = String((a && (a.nama || a.kode)) || '').trim();
+    const mb = String((b && (b.nama || b.kode)) || '').trim();
+    const mapelCmp = ma.localeCompare(mb, 'id', { numeric: true, sensitivity: 'base' });
+    if (mapelCmp !== 0) return mapelCmp;
+    return String((a && a.kode) || '').localeCompare(String((b && b.kode) || ''), 'id', { sensitivity: 'base' });
   }
   function renderWorkbenchBoard() {
     const area = $('#dash-workbench-list');
@@ -2732,179 +2754,172 @@
         String(t.kode || '').toLowerCase().includes(q) ||
         String(t.kelas || '').toLowerCase().includes(q) ||
         String(t.label || '').toLowerCase().includes(q);
+    }).sort(compareWorkbenchTasks);
+
+    const pendingItems = [];
+    const doneItems = [];
+    filtered.forEach(t => {
+      const bucket = classifyWorkbenchTask(t, needsCapaian);
+      if (bucket === 'done') doneItems.push({ task: t, bucket });
+      else pendingItems.push({ task: t, bucket });
     });
 
-    const groups = { todo: [], doing: [], done: [] };
-    filtered.forEach(t => { groups[classifyWorkbenchTask(t, needsCapaian)].push(t); });
+    const buildTaskRow = (item) => {
+      const t = item.task;
+      const bucket = item.bucket;
+      const kind = t.jenis || 'legacy';
+      const nilai = t.nilai || { terisi: 0, total: 0, persen: 0 };
+      const persen = Number(nilai.persen || 0);
+      const hasSts = t.capaianSts !== undefined ? Boolean(t.capaianSts) : Boolean(t.capaian);
+      const hasSas = Boolean(t.capaianSas);
+
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'wb-row' + (bucket === 'done' ? ' wb-row--done' : '');
+
+      const main = document.createElement('div');
+      main.className = 'wb-row-main';
+
+      const dot = document.createElement('span');
+      dot.className = 'wb-dot wb-dot--' + bucket;
+      dot.setAttribute('aria-hidden', 'true');
+      main.appendChild(dot);
+
+      if (kind !== 'legacy') {
+        const tag = document.createElement('span');
+        tag.className = 'notion-tag notion-tag--' + kind;
+        tag.textContent = kind === 'sts' ? 'Nilai STS' : kind === 'sas' ? 'Nilai SAS' : 'Capaian';
+        main.appendChild(tag);
+      }
+
+      const title = document.createElement('span');
+      title.className = 'wb-row-title';
+      title.textContent = t.nama || t.kode || '-';
+      const sep = document.createElement('span');
+      sep.className = 'wb-row-sep';
+      sep.textContent = '·';
+      sep.setAttribute('aria-hidden', 'true');
+      const kelasEl = document.createElement('span');
+      kelasEl.className = 'wb-row-kelas';
+      kelasEl.textContent = t.kelas || '-';
+      main.append(title, sep, kelasEl);
+
+      const meta = document.createElement('div');
+      meta.className = 'wb-row-meta';
+      const stat = document.createElement('span');
+      stat.className = 'wb-row-stat mono' + (bucket === 'done' ? ' wb-row-stat--done' : '');
+      if (kind === 'capaian') {
+        const totCap = Number(nilai.total ?? 2);
+        stat.textContent = totCap <= 1
+          ? (persen === 100 ? 'Sudah diisi' : 'Belum diisi')
+          : ((nilai.terisi ?? 0) + '/' + totCap);
+      } else {
+        stat.textContent = (nilai.terisi ?? 0) + '/' + (nilai.total ?? 0) + ' siswa';
+      }
+      meta.appendChild(stat);
+
+      let clickHandler = null;
+      if (kind === 'capaian') {
+        if (needsCapaian) {
+          const targetTab = (t.phase === 'sas' || (hasSts && !hasSas)) ? 'sas' : 'sts';
+          clickHandler = () => openWorkbench('p-capaian', t.kelas, t.kode, targetTab);
+        } else if (menuIds.indexOf('p-status') >= 0) {
+          clickHandler = () => nav('p-status');
+        }
+      } else if (kind === 'sts' || kind === 'sas') {
+        if (menuIds.indexOf('p-nilai') >= 0) {
+          clickHandler = () => openWorkbench('p-nilai', t.kelas, t.kode, kind);
+        } else if (menuIds.indexOf('p-status') >= 0) {
+          clickHandler = () => nav('p-status');
+        }
+      } else {
+        if (menuIds.indexOf('p-nilai') >= 0) {
+          clickHandler = () => openWorkbench('p-nilai', t.kelas, t.kode, 'sts');
+        } else if (needsCapaian) {
+          clickHandler = () => openWorkbench('p-capaian', t.kelas, t.kode, hasSts && !hasSas ? 'sas' : 'sts');
+        } else if (menuIds.indexOf('p-status') >= 0) {
+          clickHandler = () => nav('p-status');
+        }
+      }
+
+      if (clickHandler) {
+        row.onclick = clickHandler;
+        const arrow = document.createElement('i');
+        arrow.className = 'fas fa-chevron-right wb-row-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        meta.appendChild(arrow);
+      } else {
+        row.disabled = true;
+      }
+
+      row.append(main, meta);
+      return row;
+    };
 
     area.replaceChildren();
-    const board = document.createElement('div');
-    board.className = 'notion-board';
-    const colDefs = [
-      { key: 'todo', label: 'Belum Mulai', empty: 'Tidak ada tugas belum dimulai.' },
-      { key: 'doing', label: 'Dalam Proses', empty: 'Tidak ada tugas dalam proses.' },
-      { key: 'done', label: 'Selesai', empty: 'Belum ada tugas yang selesai 100%.' }
-    ];
-    let cardIdx = 0;
-    colDefs.forEach(col => {
-      const wrap = document.createElement('section');
-      wrap.className = 'notion-col notion-col--' + col.key;
-      wrap.setAttribute('aria-label', col.label);
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'wb-empty';
+      empty.textContent = q ? 'Tidak ada tugas untuk "' + q + '".' : 'Tidak ada tugas pada filter ini.';
+      area.appendChild(empty);
+      return;
+    }
 
-      const head = document.createElement('div');
-      head.className = 'notion-col-head';
-      const pill = document.createElement('span');
-      pill.className = 'notion-col-pill';
+    if (pendingItems.length) {
+      const pendingList = document.createElement('div');
+      pendingList.className = 'wb-list';
+      pendingItems.forEach(item => pendingList.appendChild(buildTaskRow(item)));
+      area.appendChild(pendingList);
+    } else if (doneItems.length) {
+      const allDone = document.createElement('div');
+      allDone.className = 'wb-all-done';
+      const ico = document.createElement('i');
+      ico.className = 'fas fa-check-circle';
+      ico.setAttribute('aria-hidden', 'true');
+      allDone.append(ico, 'Semua tugas pada filter ini sudah selesai.');
+      area.appendChild(allDone);
+    }
+
+    if (doneItems.length) {
+      const doneWrap = document.createElement('div');
+      doneWrap.className = 'wb-done-wrap';
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.id = 'wb-done-toggle';
+      toggleBtn.className = 'wb-done-toggle';
+      toggleBtn.setAttribute('aria-expanded', WORKBENCH_SHOW_DONE ? 'true' : 'false');
+
+      const chev = document.createElement('i');
+      chev.className = 'fas ' + (WORKBENCH_SHOW_DONE ? 'fa-chevron-down' : 'fa-chevron-right');
+      chev.setAttribute('aria-hidden', 'true');
       const dot = document.createElement('span');
-      dot.className = 'notion-dot';
+      dot.className = 'wb-dot wb-dot--done';
       dot.setAttribute('aria-hidden', 'true');
-      const pillText = document.createElement('span');
-      pillText.textContent = col.label;
-      pill.appendChild(dot);
-      pill.appendChild(pillText);
-      const count = document.createElement('span');
-      count.className = 'notion-col-count';
-      count.textContent = String(groups[col.key].length);
-      head.appendChild(pill);
-      head.appendChild(count);
-      wrap.appendChild(head);
+      const lbl = document.createElement('span');
+      lbl.textContent = (WORKBENCH_SHOW_DONE ? 'Sembunyikan Selesai (' : 'Lihat Selesai (') + doneItems.length + ')';
+      toggleBtn.append(chev, dot, lbl);
 
-      const list = document.createElement('div');
-      list.className = 'notion-col-list';
-      if (!groups[col.key].length) {
-        const empty = document.createElement('div');
-        empty.className = 'notion-col-empty';
-        empty.textContent = q ? 'Tidak ada hasil untuk "' + q + '".' : col.empty;
-        list.appendChild(empty);
-      } else {
-        groups[col.key].forEach(t => {
-          const kind = t.jenis || 'legacy';
-          const nilai = t.nilai || { terisi: 0, total: 0, persen: 0 };
-          const persen = Number(nilai.persen || 0);
-          const card = document.createElement('article');
-          card.className = 'notion-card';
-          card.style.animationDelay = (cardIdx++ * 35) + 'ms';
+      const doneList = document.createElement('div');
+      doneList.id = 'wb-done-list';
+      doneList.className = 'wb-list wb-done-list';
+      if (!WORKBENCH_SHOW_DONE) doneList.classList.add('hidden');
+      doneItems.forEach(item => doneList.appendChild(buildTaskRow(item)));
 
-          const top = document.createElement('div');
-          top.className = 'notion-card-top';
-          const tags = document.createElement('div');
-          tags.className = 'notion-meta-tags';
-          if (kind !== 'legacy') {
-            const kindTag = document.createElement('span');
-            kindTag.className = 'notion-tag notion-tag--' + kind;
-            kindTag.textContent = kind === 'sts' ? 'Nilai STS' : kind === 'sas' ? 'Nilai SAS' : 'Capaian';
-            tags.appendChild(kindTag);
-          }
-          const codeTag = document.createElement('span');
-          codeTag.className = 'notion-tag notion-tag--code';
-          codeTag.textContent = t.kode || '-';
-          const clsTag = document.createElement('span');
-          clsTag.className = 'notion-tag';
-          clsTag.textContent = t.kelas || '-';
-          tags.appendChild(codeTag);
-          tags.appendChild(clsTag);
+      toggleBtn.onclick = () => {
+        WORKBENCH_SHOW_DONE = !WORKBENCH_SHOW_DONE;
+        doneList.classList.toggle('hidden', !WORKBENCH_SHOW_DONE);
+        toggleBtn.setAttribute('aria-expanded', WORKBENCH_SHOW_DONE ? 'true' : 'false');
+        chev.className = 'fas ' + (WORKBENCH_SHOW_DONE ? 'fa-chevron-down' : 'fa-chevron-right');
+        lbl.textContent = (WORKBENCH_SHOW_DONE ? 'Sembunyikan Selesai (' : 'Lihat Selesai (') + doneItems.length + ')';
+      };
 
-          const pct = document.createElement('span');
-          pct.className = 'badge ' + (persen === 100 ? 'badge-ok' : persen > 0 ? 'badge-warn' : 'badge-neutral');
-          pct.textContent = persen + '%';
-          top.appendChild(tags);
-          top.appendChild(pct);
-
-          const titleEl = document.createElement('h5');
-          titleEl.className = 'notion-card-title';
-          titleEl.textContent = t.nama || t.kode || '';
-
-          const progRow = document.createElement('div');
-          progRow.className = 'notion-prog-row';
-          const progLbl = document.createElement('span');
-          progLbl.textContent = kind === 'capaian'
-            ? (t.phase === 'sts' ? 'Deskripsi STS' : t.phase === 'sas' ? 'Deskripsi SAS' : 'Deskripsi STS · SAS')
-            : kind === 'sts' ? 'Progres Nilai STS'
-            : kind === 'sas' ? 'Progres Nilai SAS'
-            : 'Nilai (STS)';
-          const progNum = document.createElement('span');
-          progNum.className = 'mono';
-          progNum.textContent = kind === 'capaian'
-            ? (nilai.terisi ?? 0) + '/' + (nilai.total ?? 2) + ' deskripsi'
-            : (nilai.terisi ?? 0) + '/' + (nilai.total ?? 0) + ' siswa';
-          progRow.appendChild(progLbl);
-          progRow.appendChild(progNum);
-
-          const barTrack = document.createElement('div');
-          barTrack.className = 'notion-bar';
-          const barFill = document.createElement('div');
-          barFill.className = 'notion-bar-fill';
-          barFill.style.width = persen + '%';
-          barFill.style.background = persen === 100 ? 'var(--mint)' : persen > 0 ? 'var(--amber)' : 'var(--border-strong)';
-          barTrack.appendChild(barFill);
-
-          card.appendChild(top);
-          card.appendChild(titleEl);
-          card.appendChild(progRow);
-          card.appendChild(barTrack);
-
-          if (kind === 'capaian' || (kind === 'legacy' && needsCapaian)) {
-            const hasSts = t.capaianSts !== undefined ? Boolean(t.capaianSts) : Boolean(t.capaian);
-            const hasSas = Boolean(t.capaianSas);
-            const props = document.createElement('div');
-            props.className = 'notion-props';
-            if (!t.phase || t.phase === 'sts') {
-              const stsChip = document.createElement('span');
-              stsChip.className = 'badge ' + (hasSts ? 'badge-ok' : 'badge-neutral');
-              stsChip.textContent = hasSts ? 'STS ✓' : 'STS Belum';
-              props.appendChild(stsChip);
-            }
-            if (!t.phase || t.phase === 'sas') {
-              const sasChip = document.createElement('span');
-              sasChip.className = 'badge ' + (hasSas ? 'badge-ok' : 'badge-warn');
-              sasChip.textContent = hasSas ? 'SAS ✓' : 'SAS Belum';
-              props.appendChild(sasChip);
-            }
-            card.appendChild(props);
-          }
-
-          const actions = document.createElement('div');
-          actions.className = 'notion-actions';
-          if (kind === 'capaian') {
-            if (needsCapaian) {
-              const hasSts = t.capaianSts !== undefined ? Boolean(t.capaianSts) : Boolean(t.capaian);
-              const hasSas = Boolean(t.capaianSas);
-              const btnText = persen === 100 ? 'Ubah Capaian' : persen > 0 ? 'Lengkapi Capaian' : 'Isi Capaian';
-              const targetTab = (hasSts && !hasSas) ? 'sas' : 'sts';
-              actions.appendChild(makeNotionBtn('fa-align-left', btnText, persen < 100, () => openWorkbench('p-capaian', t.kelas, t.kode, targetTab)));
-            }
-          } else if (kind === 'sts' || kind === 'sas') {
-            if (menuIds.indexOf('p-nilai') >= 0) {
-              const btnLabel = kind === 'sas' ? 'Input Nilai SAS' : 'Input Nilai STS';
-              actions.appendChild(makeNotionBtn('fa-pen-to-square', btnLabel, persen < 100, () => openWorkbench('p-nilai', t.kelas, t.kode, kind)));
-            } else if (menuIds.indexOf('p-status') >= 0) {
-              actions.appendChild(makeNotionBtn('fa-eye', 'Lihat Status', false, () => nav('p-status')));
-            }
-          } else {
-            if (menuIds.indexOf('p-nilai') >= 0) {
-              actions.appendChild(makeNotionBtn('fa-pen-to-square', 'Input Nilai', persen < 100, () => openWorkbench('p-nilai', t.kelas, t.kode, 'sts')));
-            }
-            if (needsCapaian) {
-              const hasSts = t.capaianSts !== undefined ? Boolean(t.capaianSts) : Boolean(t.capaian);
-              const hasSas = Boolean(t.capaianSas);
-              actions.appendChild(makeNotionBtn('fa-align-left', 'Capaian', persen === 100 && !(hasSts && hasSas), () => openWorkbench('p-capaian', t.kelas, t.kode, hasSts && !hasSas ? 'sas' : 'sts')));
-            }
-            if (!actions.children.length && menuIds.indexOf('p-status') >= 0) {
-              actions.appendChild(makeNotionBtn('fa-eye', 'Lihat Status', false, () => nav('p-status')));
-            }
-          }
-          if (actions.children.length) card.appendChild(actions);
-          list.appendChild(card);
-        });
-      }
-      wrap.appendChild(list);
-      board.appendChild(wrap);
-    });
-    area.appendChild(board);
+      doneWrap.append(toggleBtn, doneList);
+      area.appendChild(doneWrap);
+    }
   }
 
-  /** Dashboard Guru Mapel & Wali Kelas: tugas terpisah (Nilai STS · Nilai SAS · Capaian)
-   *  dalam Board Kanban 3 kolom ala Notion + pintu cepat ke halaman input. */
+  /** Dashboard Guru Mapel & Wali Kelas: daftar minimalis Nilai STS · Nilai SAS · Capaian + toggle Lihat Selesai. */
   async function loadWorkbench() {
     const area = $('#dash-workbench-list');
     const bar = $('#wb-toolbar');
@@ -2916,8 +2931,8 @@
     const hint = $('#dash-workbench-hint');
     if (title) title.textContent = isWali ? 'Pantauan Kelas Saya' : 'Tugas Saya';
     if (hint) hint.textContent = isWali
-      ? 'Progres pengisian nilai STS & SAS kelas Anda per status · periode berjalan'
-      : 'Board progres Nilai STS, Nilai SAS (setelah rapor STS), dan Deskripsi Capaian · periode berjalan';
+      ? 'Progres nilai kelas Anda · klik baris untuk membuka rincian'
+      : 'Klik baris tugas untuk langsung mengisi nilai atau capaian';
     area.replaceChildren();
     let d;
     try {
@@ -3865,14 +3880,15 @@
       fHint.classList.remove('hidden');
     }
     if (!data || !data.length) { area.innerHTML = '<div class="empty-state">Belum ada siswa pada kelas ini.</div>'; return; }
-    let html = '<table class="data-table" style="min-width:740px"><thead><tr><th rowspan="2" class="sticky sticky-end">Nama Siswa</th><th colspan="5" class="center">Ulangan Harian</th>'
+    const tableMinWidth = (isSas && proyekOn) ? 880 : (isSas || proyekOn) ? 810 : 740;
+    let html = '<table class="data-table" style="min-width:' + tableMinWidth + 'px"><thead><tr><th rowspan="2" class="sticky sticky-end">Nama Siswa</th><th colspan="5" class="center">Ulangan Harian</th>'
       + '<th rowspan="2" class="center col-sts">STS' + (isSas ? ' <span class="lock-badge" title="Nilai STS ≥ 80 terkunci pada Mode SAS (nilai &lt; 80 terbuka untuk remidi)"><i class="fas fa-lock" aria-hidden="true"></i></span>' : '') + '</th>'
       + (isSas ? '<th rowspan="2" class="center col-sas">SAS</th>' : '')
       + (proyekOn ? '<th rowspan="2" class="center" style="box-shadow:inset 3px 0 0 #8B5CF6">Proyek</th>' : '')
       + '<th rowspan="2" class="center">Nilai Akhir ' + (isSas ? 'SAS' : 'STS') + '</th></tr><tr><th class="center">1</th><th class="center">2</th><th class="center">3</th><th class="center">4</th><th class="center">5</th></tr></thead><tbody>';
     data.forEach(r => {
       html += '<tr data-nis="' + esc(r.nis) + '" data-saved-sas="' + esc(r.sas ?? '') + '">'
-        + '<td class="sticky sticky-end" style="white-space:nowrap"><span class="font-semibold">' + esc(r.nama) + '</span><br><span class="mono text-xs text-gray-500 font-normal">' + esc(r.nis) + '</span></td>';
+        + '<td class="sticky sticky-end" style="white-space:nowrap"><span class="font-semibold" title="' + esc(r.nama) + '">' + esc(r.nama) + '</span><span class="mono text-xs text-gray-500 font-normal">' + esc(r.nis) + '</span></td>';
       [1,2,3,4,5].forEach(i => {
         const val = r['uh' + i] ?? '';
         const lockedUh = isSas && scoreValid(val);
@@ -4344,7 +4360,7 @@
     return '<div class="eks-entry">'
       + '<select class="input-field e-kode" aria-label="Pilih ekstrakurikuler"><option value="">-Pilih Ekstra-</option>' + opts + '</select>'
       + '<select class="input-field e-val" aria-label="Nilai ekstrakurikuler">' + vOpts + '</select>'
-      + '<div class="eks-desc-preview text-xs" style="color:var(--ink-2);padding:.35rem .5rem;border:1px dashed var(--border);border-radius:8px;min-height:34px;display:flex;align-items:center">' + esc(descVal || '-') + '</div>'
+      + '<div class="eks-desc-preview">' + esc(descVal || '-') + '</div>'
       + '<button type="button" data-action="removeEkstraEntry" class="btn-secondary btn-icon-only btn-icon-danger ro-hide" title="Hapus baris" aria-label="Hapus baris ekstrakurikuler"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>'
       + '</div>';
   }
@@ -4394,11 +4410,11 @@
       if (seq !== ekstraSeq) return;
       const byNis = {};
       (saved || []).forEach(x => { byNis[x.nis] = x.items || []; });
-      let html = '<table class="data-table" style="min-width:760px"><thead><tr><th style="width:190px">Nama Siswa</th><th>Kegiatan Ekstrakurikuler, Nilai &amp; Deskripsi Standar</th></tr></thead><tbody>';
+      let html = '<table class="data-table" style="min-width:740px"><thead><tr><th class="sticky sticky-end" style="width:190px;min-width:165px">Nama Siswa</th><th>Kegiatan Ekstrakurikuler, Nilai &amp; Deskripsi Standar</th></tr></thead><tbody>';
       data.forEach(r => {
         const items = byNis[r.nis] && byNis[r.nis].length ? byNis[r.nis] : [null];
         r.__items = items;
-        html += '<tr data-n="' + esc(r.nis) + '"><td class="font-semibold" style="vertical-align:top">' + esc(r.nama)
+        html += '<tr data-n="' + esc(r.nis) + '"><td class="font-semibold sticky sticky-end" style="vertical-align:top;max-width:210px">' + esc(r.nama)
              + '<div class="mono text-xs text-gray-500">' + esc(r.nis) + '</div></td>'
              + '<td><div class="eks-list">' + items.map(it => buildEkstraEntryHtml(it)).join('') + '</div>'
              + '<button type="button" data-action="addEkstraEntry" class="btn-secondary eks-add-btn ro-hide"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Tambah Ekstra</button></td></tr>';
@@ -5486,8 +5502,15 @@
     try {
       const data=await api('getUploadStatus',{semester,tahunAjaran});
       const area=$('#s-area'); area.replaceChildren();
-      const classes=Object.keys(data||{}).sort();
+      const classes=Object.keys(data||{}).sort((a,b)=>{
+        const ra=workbenchClassRank(a), rb=workbenchClassRank(b);
+        return ra!==rb ? ra-rb : String(a).localeCompare(String(b),'id',{numeric:true,sensitivity:'base'});
+      });
       if(!classes.length) { area.textContent='Belum ada data status untuk periode ini.'; return; }
+      const firstRow = classes.map(k => (data[k] || [])[0]).find(Boolean);
+      const activePhase = (firstRow && firstRow.fase) || (DATA.faseAktif && DATA.faseAktif.phase) || 'sts';
+      const hintEl = $('#s-hint');
+      if (hintEl) hintEl.textContent = 'Kelengkapan nilai ' + (activePhase === 'sas' ? 'SAS (Akhir Semester)' : 'STS (Tengah Semester)') + ' per kelas';
       classes.forEach((k, idx)=>{
         const card=document.createElement('div');card.className='status-card';
         card.style.animationDelay = (idx * 40) + 'ms';
@@ -5509,7 +5532,11 @@
           badge.textContent=item.status;
           const detail=document.createElement('span');
           detail.className='mono text-meta';
-          detail.textContent=(item.terisi??0)+'/'+(item.total??0);
+          const itemPhase = item.fase || activePhase;
+          detail.textContent = (itemPhase === 'sas' ? 'SAS ' : 'STS ') + (item.terisi??0)+'/'+(item.total??0);
+          if (item.stsTerisi !== undefined && item.sasTerisi !== undefined) {
+            detail.title = 'STS: ' + item.stsTerisi + '/' + (item.total ?? 0) + ' · SAS: ' + item.sasTerisi + '/' + (item.total ?? 0);
+          }
           right.appendChild(badge);right.appendChild(detail);
           li.appendChild(name);li.appendChild(right);ul.appendChild(li);
         });
@@ -7891,7 +7918,7 @@
         const box = document.createElement('div');
         box.className = 'stat-card';
         box.style.marginBottom = '1rem';
-        const lbl = document.createElement('p'); lbl.className = 'label'; lbl.textContent = 'Rekap Seluruh Kelas';
+        const lbl = document.createElement('p'); lbl.className = 'label'; lbl.textContent = 'Rekap Seluruh Kelas (' + (d.fase === 'sas' ? 'SAS' : 'STS') + ')';
         const val = document.createElement('p'); val.className = 'value';
         val.textContent = d.ringkas.persen + '%';
         const det = document.createElement('p');

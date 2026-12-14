@@ -1318,6 +1318,7 @@
         renderJourneySvgChart($('#induk-chart-area'), CURRENT_JOURNEY_DATA, e.target.value);
       }
       if (id === 'portal-period-sel' && CURRENT_PORTAL_DATA) renderPortalPeriodDetail();
+      if (id === 'mp-bulk-kode') syncMapelBulkSelect();
       if (id === 'portal-chart-mapel' && CURRENT_PORTAL_DATA) {
         renderJourneySvgChart($('#portal-chart-area'), CURRENT_PORTAL_DATA, e.target.value);
       }
@@ -1387,7 +1388,7 @@
         const cell = row && row.querySelector('.akhir-cell');
         if (cell) {
           const rs = extractRowScores(row);
-          cell.textContent = teksAkhir(rs.vals, $('#n-sem')?.value, $('#n-thn')?.value, rs.proyek);
+          cell.textContent = teksAkhir(rs.vals, $('#n-sem')?.value, $('#n-thn')?.value, rs.proyek, isCurrentNilaiSasOnly());
         }
         updateGradeKpiStrip();
         saveGradeDraft();
@@ -1493,7 +1494,7 @@
       setActivePeriod, saveMaintenanceSettings, saveSchoolSettings, savePeriodWeights, loadArchive, exportArchiveExcel,
       archivePreview, archivePrint, archiveBulkPrint, archivePrintHtmlRapor, archiveBulkPrintHtmlRapor,
       loadSystemReadiness, loadSystemReadinessMonitor, loadAuditLogs,
-      editMapel, resetMapelForm, saveMapel, deleteMapel,
+      editMapel, resetMapelForm, saveMapel, saveMapelTampilRaporBulk, deleteMapel,
       editEkstraMaster, resetEkstraForm, saveEkstraMaster, deleteEkstraMaster,
       resetEkstraAdminForm, saveEkstraMasterAdmin, editEkstraMasterAdmin, deleteEkstraMasterAdmin
     };
@@ -1702,6 +1703,42 @@
     if (!stsYmd) return 'sts';
     return todayJakartaYmd() > stsYmd ? 'sas' : 'sts';
   }
+  function normalizeMapelTampilRapor(val) {
+    const raw = String(val === undefined || val === null ? '' : val).trim().toUpperCase();
+    if (raw === 'STS' || raw === 'HANYA STS') return 'STS';
+    if (raw === 'SAS' || raw === 'HANYA SAS') return 'SAS';
+    return 'SEMUA';
+  }
+  function mapelMatchesPhase(tampilRapor, phase) {
+    const tr = normalizeMapelTampilRapor(tampilRapor);
+    const p = String(phase || '').trim().toLowerCase();
+    if (tr === 'STS') return p === 'sts';
+    if (tr === 'SAS') return p === 'sas';
+    return true;
+  }
+  function mapelMatchesJenisRapor(tampilRapor, jenisRapor) {
+    const jr = String(jenisRapor || '').trim();
+    if (jr === 'Tengah Semester') return mapelMatchesPhase(tampilRapor, 'sts');
+    if (jr === 'Akhir Semester') return mapelMatchesPhase(tampilRapor, 'sas');
+    return true;
+  }
+  function mapelTampilLabel(tampilRapor) {
+    const tr = normalizeMapelTampilRapor(tampilRapor);
+    return tr === 'STS' ? 'Hanya STS' : tr === 'SAS' ? 'Hanya SAS' : 'STS & SAS';
+  }
+  function getMapelMetaClient(kelas, kode) {
+    const k = String(kelas || '').trim(), kd = String(kode || '').trim();
+    return (DATA && DATA.mapel || []).find(m => String(m.kode) === kd && (String(m.kelas) === k || String(m.kelas) === 'ALL'))
+      || (DATA && DATA.mapel || []).find(m => String(m.kode) === kd)
+      || null;
+  }
+  function isCurrentNilaiSasOnly() {
+    if (activeNilaiMode !== 'sas') return false;
+    const k = (nLastFilters && nLastFilters.k) || $('#n-kelas')?.value || '';
+    const m = (nLastFilters && nLastFilters.m) || $('#n-mapel')?.value || '';
+    const meta = getMapelMetaClient(k, m);
+    return !!(meta && normalizeMapelTampilRapor(meta.tampilRapor) === 'SAS');
+  }
   function syncPhaseMenus() {
     const phase = getActiveAssessmentPhase();
     const isSas = phase === 'sas';
@@ -1711,6 +1748,8 @@
     $('#cap-tab-sas')?.classList.toggle('hidden', !isSas);
     $('#nilai-doc-sts')?.classList.toggle('hidden', isSas);
     $('#nilai-doc-sas')?.classList.toggle('hidden', !isSas);
+    if ($('#c-kelas')?.value) updateSubjects($('#c-kelas').value, 'c-mapel');
+    if ($('#n-kelas')?.value) updateSubjects($('#n-kelas').value, 'n-mapel');
     return phase;
   }
   function isPageReadOnly(pageId, user) {
@@ -2623,12 +2662,16 @@
   function updateSubjects(k, id) {
     const select = $('#' + id);
     if (!k) return setOptions(select, [], '-Pilih Kelas-');
-    const rows = (DATA.mapel || []).filter(m => m.kelas === k || m.kelas === 'ALL');
+    const phase = (id === 'c-mapel' && typeof activeCapaianTab === 'string') ? activeCapaianTab
+      : (id === 'n-mapel' && typeof activeNilaiMode === 'string') ? activeNilaiMode
+      : getActiveAssessmentPhase();
+    const rows = (DATA.mapel || []).filter(m => (m.kelas === k || m.kelas === 'ALL') && mapelMatchesPhase(m.tampilRapor, phase));
     const seen = new Set();
     const options = rows.filter(m => { if (seen.has(m.kode)) return false; seen.add(m.kode); return true; }).map(m => [m.kode, m.nama]);
-    setOptions(select, options);
-    // Preselect mapel pertama bila belum ada pilihan — auto-load butuh nilai terisi.
-    if (select && !select.value && options.length) select.value = options[0][0];
+    const prev = select ? select.value : '';
+    setOptions(select, options, options.length ? false : '-Tidak ada mapel di fase ini-');
+    if (select && prev && options.some(o => o[0] === prev)) select.value = prev;
+    else if (select && options.length) select.value = options[0][0];
   }
   async function loadDash() {
     try {
@@ -3318,8 +3361,9 @@
   }
   function renderCapaianTable() {
     const body = $('#c-table-body'); if (!body) return;
-    const list = CAPAIAN_CACHE || [];
     const isSas = activeCapaianTab === 'sas';
+    const allList = CAPAIAN_CACHE || [];
+    const list = allList.filter(item => mapelMatchesPhase(item.tampilRapor, isSas ? 'sas' : 'sts'));
     let stsFilled = 0, sasFilled = 0, issueRows = 0;
     const analyzed = list.map(item => {
       const stsText = String(item.capaian || '');
@@ -3383,12 +3427,15 @@
       const btqTag = isBtqKode(item.kode)
         ? '<span class="notion-tag ml-1">Auto-Tahfidz</span>'
         : '';
+      const phaseTag = (item.tampilRapor && item.tampilRapor !== 'SEMUA')
+        ? '<span class="badge badge-neutral ml-1">' + esc(mapelTampilLabel(item.tampilRapor)) + '</span>'
+        : '';
         const roCap = isPageReadOnly('p-capaian');
         const capEditIcon = roCap ? 'fa-eye' : (hasActive ? 'fa-pen' : 'fa-plus');
         const capEditTitle = roCap ? 'Lihat deskripsi capaian' : (hasActive ? 'Ubah deskripsi capaian' : 'Isi deskripsi capaian');
         html += '<tr>'
         + '<td class="font-semibold" style="white-space:nowrap">' + esc(item.kelas) + '</td>'
-        + '<td><span class="font-semibold">' + esc(item.nama) + '</span>' + btqTag + '<br><span class="mono text-xs text-gray-500">' + esc(item.kode) + '</span></td>'
+        + '<td><span class="font-semibold">' + esc(item.nama) + '</span>' + btqTag + phaseTag + '<br><span class="mono text-xs text-gray-500">' + esc(item.kode) + '</span></td>'
         + '<td class="text-xs leading-relaxed">'
         + (hasActive ? esc(activeText) : '<span class="italic text-gray-400">' + emptyFallback + '</span>')
         + warnHtml + '</td>'
@@ -3661,16 +3708,17 @@
    * Nilai akhir yang tampil live di tabel input & arsip berdasarkan bobot periode bersangkutan.
    * Mengubah bobot pada periode aktif tidak akan mengubah nilai pada periode arsip/lama.
    */
-  function hitungAkhir(vals, semester, tahunAjaran, proyekVal) {
-    if (!scoreValid(vals[5])) return null;
-    const sts = Number(vals[5]);
-    const uh = computeUhInfo(vals.slice(0, 5));
+  function hitungAkhir(vals, semester, tahunAjaran, proyekVal, allowMissingSts) {
+    const hasSts = scoreValid(vals[5]);
     const isAkhir = scoreValid(vals[6]);
+    if (!hasSts && !(allowMissingSts && isAkhir)) return null;
+    const sts = hasSts ? Number(vals[5]) : 0;
+    const uh = computeUhInfo(vals.slice(0, 5));
     const sas = isAkhir ? Number(vals[6]) : null;
     const w = getPeriodWeightConfig(semester, tahunAjaran);
     if (w && w.mode === 'CUSTOM') {
       const wUh = uh.count > 0 ? Math.max(0, Number(w.uh || 0)) : 0;
-      const wSts = Math.max(0, Number(w.sts || 0));
+      const wSts = hasSts ? Math.max(0, Number(w.sts || 0)) : 0;
       const wSas = isAkhir ? Math.max(0, Number(w.sas || 0)) : 0;
       const pValid = Number(w.proyek || 0) > 0 && scoreValid(proyekVal);
       const wProyek = pValid ? Math.max(0, Number(w.proyek || 0)) : 0;
@@ -3679,16 +3727,18 @@
         const numer = (wUh * uh.avg) + (wSts * sts) + (wSas * (sas || 0)) + (wProyek * (pValid ? Number(proyekVal) : 0));
         return Math.round(numer / denom);
       }
-      return isAkhir ? Math.round((sts + sas) / 2) : Math.round(sts);
+      if (isAkhir) return hasSts ? Math.round((sts + sas) / 2) : Math.round(sas);
+      return Math.round(sts);
     }
     if (isAkhir) {
-      return Math.round(uh.count > 0 ? ((2 * uh.avg) + sts + sas) / 4 : (sts + sas) / 2);
+      if (hasSts) return Math.round(uh.count > 0 ? ((2 * uh.avg) + sts + sas) / 4 : (sts + sas) / 2);
+      return Math.round(uh.count > 0 ? ((2 * uh.avg) + sas) / 3 : sas);
     }
     return Math.round(uh.count > 0 ? (4 * uh.avg + sts) / 5 : sts);
   }
-  /** Teks tampilan nilai akhir: '-' bila STS belum terisi / belum ada nilai. */
-  function teksAkhir(vals, semester, tahunAjaran, proyekVal) {
-    const n = hitungAkhir(vals, semester, tahunAjaran, proyekVal);
+  /** Teks tampilan nilai akhir: '-' bila nilai komponen wajib belum terisi. */
+  function teksAkhir(vals, semester, tahunAjaran, proyekVal, allowMissingSts) {
+    const n = hitungAkhir(vals, semester, tahunAjaran, proyekVal, allowMissingSts);
     return n == null ? '-' : String(n);
   }
   function refreshAfterGradeSave() {
@@ -3797,7 +3847,7 @@
         const cell = row.querySelector('.akhir-cell');
         if (cell) {
           const rs = extractRowScores(row);
-          cell.textContent = teksAkhir(rs.vals, $('#n-sem')?.value, $('#n-thn')?.value, rs.proyek);
+          cell.textContent = teksAkhir(rs.vals, $('#n-sem')?.value, $('#n-thn')?.value, rs.proyek, isCurrentNilaiSasOnly());
         }
       });
       gradeDirty = true; updateDirtyIndicator();
@@ -3826,9 +3876,12 @@
       }
     });
     const avgClass = nAkhir ? (sumAkhir / nAkhir).toFixed(1) : '—';
+    const sasOnlyMapel = isCurrentNilaiSasOnly();
     const items = [
       ['Total Siswa', rows.length + ' siswa', 'info'],
-      ['STS Terisi', stsCount + ' / ' + rows.length, stsCount === rows.length ? 'ok' : 'warn'],
+      sasOnlyMapel
+        ? ['Jadwal Rapor', 'Khusus SAS', 'info']
+        : ['STS Terisi', stsCount + ' / ' + rows.length, stsCount === rows.length ? 'ok' : 'warn'],
       activeNilaiMode === 'sas'
         ? ['SAS Terisi', sasCount + ' / ' + rows.length, sasCount === rows.length ? 'ok' : 'warn']
         : ['Mode Input', 'Tengah Semester (STS)', 'info'],
@@ -3874,9 +3927,18 @@
     const isSas = activeNilaiMode === 'sas';
     const proyekOn = isProyekEnabled(s, t) || (data || []).some(r => r.proyek !== '' && r.proyek !== undefined);
     updateUploadColsNote(proyekOn);
+    const sasOnlyMapel = isCurrentNilaiSasOnly();
+    const info = $('#n-mode-info');
+    if (info) {
+      info.innerHTML = isSas
+        ? (sasOnlyMapel
+          ? '<i class="fas fa-calendar-check" aria-hidden="true"></i> <span><b>Mapel Khusus Rapor SAS:</b> Mata pelajaran ini hanya tampil di Rapor SAS (tidak memakai nilai STS). Isi nilai <b>UH 1–5</b> dan <b>SAS</b> untuk menghitung Nilai Akhir SAS.</span>'
+          : '<i class="fas fa-lock" aria-hidden="true"></i> <span><b>Mode SAS Aktif:</b> Nilai <b>STS ≥ 80</b> dan kolom <b>UH 1–5</b> yang sudah terisi sebelumnya terkunci otomatis. Nilai <b>STS &lt; 80</b> (remidi) dan kolom UH yang masih kosong tetap terbuka bersama kolom <b>SAS</b>.</span>')
+        : '<i class="fas fa-pen" aria-hidden="true"></i> <span><b>Mode STS Aktif:</b> Isi nilai <b>UH 1–5</b> dan <b>STS</b>. Nilai SAS dipisahkan pada tab <b>Mode SAS</b> (nilai SAS tersimpan tidak berubah saat menyimpan dari tab ini).</span>';
+    }
     const fHint = $('#n-formula-hint');
     if (fHint) {
-      fHint.textContent = formatWeightFormulaNote(s, t);
+      fHint.textContent = formatWeightFormulaNote(s, t) + (sasOnlyMapel ? ' · Mapel khusus SAS: bobot dihitung dari komponen UH & SAS tanpa STS.' : '');
       fHint.classList.remove('hidden');
     }
     if (!data || !data.length) { area.innerHTML = '<div class="empty-state">Belum ada siswa pada kelas ini.</div>'; return; }
@@ -3897,12 +3959,15 @@
           + (lockedUh ? ' disabled title="UH ' + i + ' sudah terisi sebelumnya dan dikunci di Mode SAS"' : '')
           + ' aria-label="UH ' + i + ' — ' + esc(r.nama) + (lockedUh ? ' (terkunci)' : '') + '"></td>';
       });
-      const stsLocked = isSas && scoreValid(r.sts) && Number(r.sts) >= 80;
-      const stsTitle = isSas
-        ? (stsLocked ? 'Nilai STS (≥ 80) terkunci pada Mode SAS' : (scoreValid(r.sts) ? 'Nilai STS < 80 terbuka untuk remidi di Mode SAS' : 'Nilai STS belum terisi (terbuka di Mode SAS)'))
-        : '';
+      const stsLocked = (isSas && scoreValid(r.sts) && Number(r.sts) >= 80) || (sasOnlyMapel && !scoreValid(r.sts));
+      const stsTitle = sasOnlyMapel && !scoreValid(r.sts)
+        ? 'Mapel khusus Rapor SAS (tidak memakai nilai STS)'
+        : isSas
+          ? (stsLocked ? 'Nilai STS (≥ 80) terkunci pada Mode SAS' : (scoreValid(r.sts) ? 'Nilai STS < 80 terbuka untuk remidi di Mode SAS' : 'Nilai STS belum terisi (terbuka di Mode SAS)'))
+          : '';
       html += '<td class="center col-sts" style="padding:.4rem .3rem"><input type="number" inputmode="decimal" class="grade-input sts' + (stsLocked ? ' grade-locked' : '') + '"'
         + ' value="' + esc(r.sts ?? '') + '" data-original-value="' + esc(r.sts ?? '') + '" min="0" max="100" step="0.01"'
+        + (sasOnlyMapel && !scoreValid(r.sts) ? ' placeholder="—"' : '')
         + (stsLocked ? ' disabled title="' + esc(stsTitle) + '"' : (stsTitle ? ' title="' + esc(stsTitle) + '"' : ''))
         + ' aria-label="STS — ' + esc(r.nama) + (stsLocked ? ' (terkunci)' : (isSas && scoreValid(r.sts) ? ' (remidi)' : '')) + '"></td>';
       if (isSas) {
@@ -3917,7 +3982,7 @@
       }
       const akhirVals = [r.uh1, r.uh2, r.uh3, r.uh4, r.uh5, r.sts, isSas ? r.sas : ''];
       html += '<td class="center akhir-cell font-semibold" style="padding:.4rem .3rem" aria-label="Nilai akhir — ' + esc(r.nama) + '">'
-        + esc(teksAkhir(akhirVals, s, t, r.proyek)) + '</td></tr>';
+        + esc(teksAkhir(akhirVals, s, t, r.proyek, sasOnlyMapel)) + '</td></tr>';
     });
     area.innerHTML = html + '</tbody></table>';
     if (isPageReadOnly('p-nilai')) applyReadOnlyContainer('#n-table-area', 'p-nilai');
@@ -6819,8 +6884,13 @@
     if ($('#portal-rapor-heading')) $('#portal-rapor-heading').textContent = 'Rincian Nilai ' + p.label + ' (' + p.semester + ' ' + p.tahunAjaran + ')';
     if ($('#portal-rapor-sub')) $('#portal-rapor-sub').textContent = 'Kelas ' + p.kelas + ' · Wali Kelas: ' + (p.waliKelas || '-');
 
+    const activePortalPhase = (d.faseAktif && d.faseAktif.phase) || 'sas';
+    const portalNilaiList = (p.nilai || []).filter(n => {
+      if (p.isAktif && activePortalPhase === 'sts' && normalizeMapelTampilRapor(n.tampilRapor) === 'SAS') return false;
+      return true;
+    });
     const hasProyek = (p.bobot?.mode === 'CUSTOM' && Number(p.bobot.proyek || 0) > 0)
-      || (p.nilai || []).some(n => n.proyek !== null && n.proyek !== undefined && n.proyek !== '');
+      || portalNilaiList.some(n => n.proyek !== null && n.proyek !== undefined && n.proyek !== '');
     const thead = $('#portal-nilai-head');
     if (thead) {
       thead.innerHTML = '<tr><th>Mata Pelajaran</th><th class="center">Rata UH</th>'
@@ -6830,12 +6900,14 @@
     const colCount = hasProyek ? 7 : 6;
     const tbody = $('#portal-nilai-body');
     if (tbody) {
-      if (!(p.nilai || []).length) {
+      if (!portalNilaiList.length) {
         tbody.innerHTML = '<tr><td colspan="' + colCount + '" class="empty-state">Belum ada nilai mapel pada semester ini.</td></tr>';
       } else {
-        tbody.innerHTML = p.nilai.map(n => {
+        tbody.innerHTML = portalNilaiList.map(n => {
           const cap = n.nilaiAkhir !== null ? (n.capaianSas || '') : (n.capaianSts || '');
-          return '<tr><td class="font-semibold">' + esc(n.mapel) + '</td>'
+          const tr = normalizeMapelTampilRapor(n.tampilRapor);
+          const tag = tr !== 'SEMUA' ? ' <span class="badge badge-neutral ml-1">' + esc(mapelTampilLabel(tr)) + '</span>' : '';
+          return '<tr><td class="font-semibold">' + esc(n.mapel) + tag + '</td>'
             + '<td class="center mono">' + esc(n.rataUh ?? '-') + '</td>'
             + (hasProyek ? '<td class="center mono">' + esc(n.proyek ?? '-') + '</td>' : '')
             + '<td class="center mono">' + esc(n.sts ?? '-') + '</td>'
@@ -6906,12 +6978,14 @@
     const isSts = jenisRapor === 'Tengah Semester';
     return {
       siswa: { nis: d.siswa.nis, nisn: d.siswa.nisn || '', nama: d.siswa.nama, kelas: p.kelas },
-      nilai: (p.nilai || []).map(n => ({
-        kodeMapel: n.kodeMapel, mapel: n.mapel,
-        rataUh: n.rataUh ?? '-', sts: n.sts ?? '-', sas: n.sas ?? '-', proyek: n.proyek ?? '-',
-        nilai: isSts ? (n.nilaiSts ?? '-') : (n.nilaiAkhir ?? '-'),
-        capaian: isSts ? (n.capaianSts || '') : (n.capaianSas || ''), kkm: n.kkm
-      })),
+      nilai: (p.nilai || [])
+        .filter(n => mapelMatchesJenisRapor(n.tampilRapor, jenisRapor))
+        .map(n => ({
+          kodeMapel: n.kodeMapel, mapel: n.mapel,
+          rataUh: n.rataUh ?? '-', sts: n.sts ?? '-', sas: n.sas ?? '-', proyek: n.proyek ?? '-',
+          nilai: isSts ? (n.nilaiSts ?? '-') : (n.nilaiAkhir ?? '-'),
+          capaian: isSts ? (n.capaianSts || '') : (n.capaianSas || ''), kkm: n.kkm
+        })),
       absensi: p.absensi || { s: 0, i: 0, a: 0 },
       ekstrakurikuler: p.ekstrakurikuler || [],
       kokurikuler: p.kokurikuler || [],
@@ -7022,9 +7096,11 @@
       if (seq !== monitorSeq) return;
       const total = Number(data.total || 0);
       const lengkap = data.lengkap !== undefined ? Number(data.lengkap) : Number(data.terisi || 0);
+      const totalSts = data.totalSts !== undefined ? Number(data.totalSts) : total;
+      const totalSas = data.totalSas !== undefined ? Number(data.totalSas) : total;
       summary.textContent = !data.periode ? 'Periode aktif belum ditetapkan.'
         : total ? 'Periode ' + data.periode.semester + ' ' + data.periode.tahunAjaran + ' · ' + lengkap + '/' + total + ' lengkap (' + data.persen + '%)'
-          + (data.terisiSts !== undefined ? ' · STS ' + data.terisiSts + '/' + total + ' · SAS ' + data.terisiSas + '/' + total : '')
+          + (data.terisiSts !== undefined ? ' · STS ' + data.terisiSts + '/' + totalSts + ' · SAS ' + data.terisiSas + '/' + totalSas : '')
         : 'Tidak ada pasangan kelas–mapel terdaftar untuk dilacak.';
       const belumLengkap = data.items || [];
       if (!data.periode) {
@@ -7046,9 +7122,12 @@
         head.appendChild(row);
         belumLengkap.forEach(item => {
           const tr = document.createElement('tr');
+          const trRule = normalizeMapelTampilRapor(item.tampilRapor);
           const hasSts = item.terisiSts !== undefined ? item.terisiSts : item.terisi;
           const hasSas = Boolean(item.terisiSas);
-          [item.kelas, item.kode, item.nama, hasSts ? '✓' : 'Belum', hasSas ? '✓' : 'Belum'].forEach(text => {
+          const stsCell = trRule === 'SAS' ? '— (Hanya SAS)' : (hasSts ? '✓' : 'Belum');
+          const sasCell = trRule === 'STS' ? '— (Hanya STS)' : (hasSas ? '✓' : 'Belum');
+          [item.kelas, item.kode, item.nama, stsCell, sasCell].forEach(text => {
             const td = document.createElement('td'); td.textContent = text; tr.appendChild(td);
           });
           body.appendChild(tr);
@@ -7060,10 +7139,11 @@
       }
       const entries = [];
       data.filled.forEach(item => {
-        if (item.capaian && String(item.capaian).trim()) {
+        const trRule = normalizeMapelTampilRapor(item.tampilRapor);
+        if (trRule !== 'SAS' && item.capaian && String(item.capaian).trim()) {
           entries.push({ item, jenis: 'STS', text: item.capaian, kaidah: analyzeCapaianKaidah(item.capaian) });
         }
-        if (item.capaianSas && String(item.capaianSas).trim()) {
+        if (trRule !== 'STS' && item.capaianSas && String(item.capaianSas).trim()) {
           entries.push({ item, jenis: 'SAS', text: item.capaianSas, kaidah: analyzeCapaianKaidah(item.capaianSas, 30) });
         }
       });
@@ -7437,23 +7517,84 @@
     body.replaceChildren();
     const q = ($('#mp-search')?.value || '').trim().toLowerCase();
     const src = ADMIN_CACHE.mapelList || [];
-    const list = q ? src.filter(m => m.kode.toLowerCase().includes(q) || m.nama.toLowerCase().includes(q) || m.kelas.toLowerCase().includes(q)) : src;
+    const list = q ? src.filter(m => m.kode.toLowerCase().includes(q) || m.nama.toLowerCase().includes(q) || m.kelas.toLowerCase().includes(q) || mapelTampilLabel(m.tampilRapor).toLowerCase().includes(q)) : src;
     if (!list.length) {
       const tr = document.createElement('tr'); const td = document.createElement('td');
-      td.colSpan = 5; td.className = 'empty-state'; td.textContent = 'Belum ada mata pelajaran.';
-      tr.appendChild(td); body.appendChild(tr); return;
+      td.colSpan = 6; td.className = 'empty-state'; td.textContent = 'Belum ada mata pelajaran.';
+      tr.appendChild(td); body.appendChild(tr);
+      renderMapelBulkBar();
+      return;
     }
     list.forEach(m => {
-      const tr = document.createElement('tr');
+      const trEl = document.createElement('tr');
+      const trCode = normalizeMapelTampilRapor(m.tampilRapor);
       const cell = (v, cls) => { const td = document.createElement('td'); td.className = cls || ''; td.textContent = v; return td; };
-      tr.append(cell(m.kode, 'font-semibold'), cell(m.nama), cell(m.kelas, 'center'), cell(String(m.kkm ?? 80), 'center'));
+      trEl.append(cell(m.kode, 'font-semibold'), cell(m.nama), cell(m.kelas, 'center'));
+      const phaseTd = document.createElement('td'); phaseTd.className = 'center';
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + (trCode === 'STS' ? 'badge-warn' : trCode === 'SAS' ? 'badge-info' : 'badge-neutral');
+      badge.textContent = mapelTampilLabel(trCode);
+      phaseTd.appendChild(badge);
+      trEl.append(phaseTd, cell(String(m.kkm ?? 80), 'center'));
       const act = document.createElement('td'); act.className = 'center';
       const wrap = document.createElement('div'); wrap.className = 'flex items-center justify-center gap-1.5';
-      const ed = makeIconBtn({ icon: 'fa-pen', title: 'Ubah mapel ' + m.nama + ' (' + m.kelas + ')', action: 'editMapel', dataset: { kode: m.kode, nama: m.nama, kelas: m.kelas, kkm: String(m.kkm ?? 80) } });
+      const ed = makeIconBtn({ icon: 'fa-pen', title: 'Ubah mapel ' + m.nama + ' (' + m.kelas + ')', action: 'editMapel', dataset: { kode: m.kode, nama: m.nama, kelas: m.kelas, kkm: String(m.kkm ?? 80), tampilRapor: trCode } });
       const del = makeIconBtn({ className: 'btn-secondary btn-icon-only btn-icon-danger', icon: 'fa-trash-alt', title: 'Hapus mapel ' + m.nama + ' (' + m.kelas + ')', action: 'deleteMapel', dataset: { kode: m.kode, kelas: m.kelas } });
-      wrap.append(ed, del); act.appendChild(wrap); tr.appendChild(act);
-      body.appendChild(tr);
+      wrap.append(ed, del); act.appendChild(wrap); trEl.appendChild(act);
+      body.appendChild(trEl);
     });
+    renderMapelBulkBar();
+  }
+  function getMapelBulkModeMap() {
+    const byKode = new Map();
+    const src = (ADMIN_CACHE && ADMIN_CACHE.mapelList) || [];
+    src.forEach(m => {
+      if (!m.kode) return;
+      if (!byKode.has(m.kode)) byKode.set(m.kode, { kode: m.kode, nama: m.nama, modes: new Set() });
+      byKode.get(m.kode).modes.add(normalizeMapelTampilRapor(m.tampilRapor));
+    });
+    return byKode;
+  }
+  function syncMapelBulkSelect() {
+    const kode = $('#mp-bulk-kode')?.value || '';
+    const bulkTampil = $('#mp-bulk-tampil');
+    if (!kode || !bulkTampil) return;
+    const entry = getMapelBulkModeMap().get(kode);
+    if (!entry) return;
+    const modes = [...entry.modes];
+    bulkTampil.value = modes.length === 1 ? modes[0] : 'SEMUA';
+  }
+  function renderMapelBulkBar() {
+    if (!ADMIN_CACHE) return;
+    const byKode = getMapelBulkModeMap();
+    const sel = $('#mp-bulk-kode');
+    if (sel) {
+      const prev = sel.value || '';
+      const opts = [...byKode.values()].sort((a, b) => a.nama.localeCompare(b.nama)).map(x => {
+        const modeTxt = x.modes.size === 1 ? mapelTampilLabel([...x.modes][0]) : 'Campuran';
+        return [x.kode, x.kode + ' — ' + x.nama + ' (' + modeTxt + ')'];
+      });
+      setOptions(sel, opts, '-Pilih Mapel-');
+      if (prev && byKode.has(prev)) sel.value = prev;
+      syncMapelBulkSelect();
+    }
+    const pills = $('#mp-phase-pills');
+    if (pills) {
+      pills.replaceChildren();
+      const stsOnly = [], sasOnly = [];
+      byKode.forEach(x => {
+        if (x.modes.has('STS') && !x.modes.has('SEMUA') && !x.modes.has('SAS')) stsOnly.push(x.kode + ' (' + x.nama + ')');
+        if (x.modes.has('SAS') && !x.modes.has('SEMUA') && !x.modes.has('STS')) sasOnly.push(x.kode + ' (' + x.nama + ')');
+      });
+      const addPill = (label, cls) => {
+        const sp = document.createElement('span');
+        sp.className = 'badge ' + cls;
+        sp.textContent = label;
+        pills.appendChild(sp);
+      };
+      addPill('Hanya STS: ' + (stsOnly.length ? stsOnly.join(', ') : 'Belum ada'), stsOnly.length ? 'badge-warn' : 'badge-neutral');
+      addPill('Hanya SAS: ' + (sasOnly.length ? sasOnly.join(', ') : 'Belum ada'), sasOnly.length ? 'badge-info' : 'badge-neutral');
+    }
   }
   function renderEkstraMasterTable() {
     const body = $('#ex-table-body'); if (!body || !ADMIN_CACHE) return;
@@ -7671,23 +7812,27 @@
     finally { setBusy(button, false); }
   }
   function editMapel(button) {
-    const { kode, nama, kelas, kkm } = button?.dataset || {};
+    const { kode, nama, kelas, kkm, tampilRapor } = button?.dataset || {};
     editingMapelOrigin = { kode, kelas };
     $('#mp-kode').value = kode || '';
     $('#mp-nama').value = nama || '';
     $('#mp-kelas').value = kelas || '';
+    if ($('#mp-tampil')) $('#mp-tampil').value = normalizeMapelTampilRapor(tampilRapor);
     $('#mp-kkm').value = kkm || '80';
     $('#mp-nama').focus();
     toast('Mode ubah mapel ' + kode + ' (' + kelas + ').', true);
   }
   function resetMapelForm() {
     editingMapelOrigin = null;
-    $('#mp-kode').value = ''; $('#mp-nama').value = ''; $('#mp-kelas').value = ''; $('#mp-kkm').value = '80';
+    $('#mp-kode').value = ''; $('#mp-nama').value = ''; $('#mp-kelas').value = '';
+    if ($('#mp-tampil')) $('#mp-tampil').value = 'SEMUA';
+    $('#mp-kkm').value = '80';
   }
   async function saveMapel(button) {
     const kode = $('#mp-kode')?.value.trim() || '', nama = $('#mp-nama')?.value.trim() || '', kelas = $('#mp-kelas')?.value.trim() || '', kkm = $('#mp-kkm')?.value;
+    const tampilRapor = normalizeMapelTampilRapor($('#mp-tampil')?.value || 'SEMUA');
     if (!kode || !nama || !kelas) return safeMsg('mp-status', 'Isi kode, nama mapel, dan kelas.', false);
-    const row = { kode, nama, kelas, kkm: kkm === '' ? '' : Number(kkm) };
+    const row = { kode, nama, kelas, kkm: kkm === '' ? '' : Number(kkm), tampilRapor };
     if (editingMapelOrigin) { row.originalKode = editingMapelOrigin.kode; row.originalKelas = editingMapelOrigin.kelas; }
     setBusy(button || $('[data-action="saveMapel"]'), true, 'Menyimpan…');
     try {
@@ -7697,6 +7842,18 @@
       await Promise.all([loadAccounts(), refreshInitialData()]);
     } catch (e) { safeMsg('mp-status', e.message, false); }
     finally { setBusy(button || $('[data-action="saveMapel"]'), false); }
+  }
+  async function saveMapelTampilRaporBulk(button) {
+    const kode = $('#mp-bulk-kode')?.value || '';
+    const tampilRapor = normalizeMapelTampilRapor($('#mp-bulk-tampil')?.value || 'SEMUA');
+    if (!kode) return safeMsg('mp-bulk-status', 'Pilih mata pelajaran terlebih dahulu.', false);
+    setBusy(button || $('[data-action="saveMapelTampilRaporBulk"]'), true, 'Menerapkan…');
+    try {
+      const r = await api('saveMapelTampilRapor', { kode, tampilRapor });
+      safeMsg('mp-bulk-status', 'Aturan ' + kode + ' → ' + mapelTampilLabel(tampilRapor) + ' diterapkan (' + (r.updated || 0) + ' baris diperbarui).', true);
+      await Promise.all([loadAccounts(), refreshInitialData()]);
+    } catch (e) { safeMsg('mp-bulk-status', e.message, false); }
+    finally { setBusy(button || $('[data-action="saveMapelTampilRaporBulk"]'), false); }
   }
   async function deleteMapel(button) {
     const { kode, kelas } = button?.dataset || {};

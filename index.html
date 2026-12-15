@@ -18,6 +18,7 @@
 
     <!-- Libraries (tanpa jQuery & Chart.js — keduanya tidak terpakai) -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>if (window.tailwind) { window.tailwind.config = { darkMode: ['selector', '[data-theme="dark"]'] }; }</script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -88,6 +89,7 @@
                     document.body.removeChild(probe);
                     return /font\s*awesome/i.test(fam);
                 }, 'ikon tombol tampil sebagai kotak kosong.');
+                show();
             }
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', function () { setTimeout(run, 0); });
@@ -813,12 +815,25 @@
                                 <div><label for="ea-nama" class="field-label">Nama Ekstrakurikuler</label><input
                                         type="text" id="ea-nama" class="input-field" placeholder="mis. Pramuka"></div>
                                 <div class="sm:col-span-2"><label for="ea-deskripsi" class="field-label">Deskripsi
-                                        Standar Ekstrakurikuler</label><input type="text" id="ea-deskripsi"
+                                        Standar (Seluruh Kelas)</label><input type="text" id="ea-deskripsi"
                                         class="input-field" maxlength="300"
-                                        placeholder="cth: Aktif mengikuti kegiatan kepramukaan dengan disiplin dan tangkas.">
+                                        placeholder="cth: Memahami tujuh bidang kepalangmerahan, Tribakti PMR, dan praktik pertolongan pertama.">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                        <span class="field-label mb-0">Aturan Deskripsi Khusus Per Kelas <span
+                                                class="text-xs font-normal text-gray-500">(opsional — menimpa deskripsi standar pada kelas tertentu)</span></span>
+                                        <button type="button" data-action="addEkstraAdminRule"
+                                            class="btn-secondary btn-xs"><i class="fas fa-plus mr-1"
+                                                aria-hidden="true"></i> Tambah Aturan Kelas</button>
+                                    </div>
+                                    <div id="ea-rules-list" class="space-y-2"></div>
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2 mt-4 justify-end">
+                                <button type="button" data-action="seedOfficialEkstraRules"
+                                    class="btn-secondary mr-auto"><i class="fas fa-sync-alt mr-1.5"
+                                        aria-hidden="true"></i> Terapkan Standar 8 Ekstra</button>
                                 <button type="button" data-action="resetEkstraAdminForm"
                                     class="btn-secondary btn-icon-only" title="Bersihkan formulir"
                                     aria-label="Bersihkan formulir"><i class="fas fa-eraser"
@@ -861,7 +876,7 @@
                     <div class="card-shadow">
                         <div class="section-head">
                             <h4>Capaian Hafalan (Tahfidz Santri · Mapel BTQ)</h4>
-                            <span class="hint">Otomatis digabung ke deskripsi rapor BTQ</span>
+                            <span id="dirty-tahfidz" class="hint" role="status" aria-live="polite">Tersimpan</span>
                         </div>
                         <div id="t-ro-notice" class="callout hidden mb-3" role="status" aria-live="polite"></div>
                         <div class="filter-bar">
@@ -906,6 +921,7 @@
                             <h4>Kokurikuler &amp; 8 Dimensi Profil Lulusan</h4>
                             <span id="dirty-kokurikuler" class="hint" role="status" aria-live="polite">Tersimpan</span>
                         </div>
+                        <div id="k-ro-notice" class="callout hidden mb-3" role="status" aria-live="polite"></div>
                         <div class="filter-bar">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div><label for="k-kelas" class="field-label">Kelas</label><select id="k-kelas"
@@ -1573,7 +1589,14 @@
                                     </div>
                                 </div>
                                 <div id="pr-preview" class="hidden mt-4">
-                                    <p id="pr-summary" class="text-sm font-semibold mb-2" aria-live="polite"></p>
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                        <p id="pr-summary" class="text-sm font-semibold" aria-live="polite"></p>
+                                        <div class="flex items-center gap-2">
+                                            <button type="button" data-action="promoSelectAll" class="btn-secondary btn-xs">Pilih Semua</button>
+                                            <button type="button" data-action="promoClearAll" class="btn-secondary btn-xs">Batal Semua</button>
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mb-2">Urutan disarankan: luluskan kelas IX terlebih dahulu, lalu naikkan VIII → IX, kemudian VII → VIII.</p>
                                     <div class="table-wrap" style="max-height:16rem">
                                         <table class="data-table">
                                             <thead>
@@ -1699,7 +1722,7 @@
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
                                     <div><label for="ak-role-user" class="field-label">Akun Target</label><input
                                             type="text" id="ak-role-user" class="input-field" placeholder="username"
-                                            autocomplete="off"></div>
+                                            list="ak-users-datalist" autocomplete="off"><datalist id="ak-users-datalist"></datalist></div>
                                     <div><label for="ak-kelas" class="field-label">Kelas Wali (jika punya peran Wali
                                             Kelas)</label><select id="ak-kelas" class="input-field"></select></div>
                                 </div>
@@ -1732,8 +1755,8 @@
                                             (opsional)</label><select id="ak-new-kelas" class="input-field"></select>
                                     </div>
                                     <div><label for="ak-new-pass" class="field-label">Password Awal (min
-                                            10)</label><input type="text" id="ak-new-pass" class="input-field"
-                                            autocomplete="off"></div>
+                                            10)</label><div class="flex gap-1.5"><input type="text" id="ak-new-pass" class="input-field"
+                                                autocomplete="off"><button type="button" data-action="genNewAccountPass" class="btn-secondary btn-xs" title="Buat password acak 12 karakter">Acak</button></div></div>
                                 </div>
                                 <div class="mb-3">
                                     <span class="field-label">Peran / Tugas</span>
@@ -1781,7 +1804,7 @@
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div><label for="ak-username" class="field-label">Akun Target</label><input
                                             type="text" id="ak-username" class="input-field" placeholder="username"
-                                            autocomplete="off"></div>
+                                            list="ak-users-datalist" autocomplete="off"></div>
                                     <div><label for="ak-mode" class="field-label">Mode Reset</label>
                                         <select id="ak-mode" class="input-field">
                                             <option value="flag">Tandai wajib ganti password</option>
@@ -1789,8 +1812,8 @@
                                         </select>
                                     </div>
                                     <div id="ak-temp-wrap" class="hidden"><label for="ak-temp"
-                                            class="field-label">Password Sementara (min 10)</label><input type="text"
-                                            id="ak-temp" class="input-field" autocomplete="off"></div>
+                                            class="field-label">Password Sementara (min 10)</label><div class="flex gap-1.5"><input type="text"
+                                                id="ak-temp" class="input-field" autocomplete="off"><button type="button" data-action="genTempResetPass" class="btn-secondary btn-xs" title="Buat password acak 12 karakter">Acak</button></div></div>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-3 mt-4 justify-end">
                                     <button type="button" data-action="resetAccountTemp" id="ak-btn-temp"
@@ -1949,7 +1972,7 @@
                                     <div><label for="mp-nama" class="field-label">Nama Mapel</label><input type="text"
                                             id="mp-nama" class="input-field" placeholder="Matematika"></div>
                                     <div><label for="mp-kelas" class="field-label">Kelas</label><input type="text"
-                                            id="mp-kelas" class="input-field" placeholder="mis. VII A"></div>
+                                            id="mp-kelas" class="input-field" list="mp-classes-datalist" placeholder="mis. VII A"><datalist id="mp-classes-datalist"></datalist></div>
                                     <div><label for="mp-tampil" class="field-label">Tampil Rapor</label><select id="mp-tampil" class="input-field">
                                             <option value="SEMUA">Semua (STS &amp; SAS)</option>
                                             <option value="STS">Hanya Rapor STS</option>
@@ -2000,12 +2023,25 @@
                                     <div><label for="ex-nama" class="field-label">Nama Ekstrakurikuler</label><input
                                             type="text" id="ex-nama" class="input-field" placeholder="Pramuka"></div>
                                     <div class="sm:col-span-2"><label for="ex-deskripsi" class="field-label">Deskripsi
-                                            Standar Ekstrakurikuler</label><input type="text" id="ex-deskripsi"
+                                            Standar (Seluruh Kelas)</label><input type="text" id="ex-deskripsi"
                                             class="input-field" maxlength="300"
-                                            placeholder="mis. Aktif mengikuti kegiatan kepramukaan dengan disiplin dan tangkas.">
+                                            placeholder="mis. Memahami tujuh bidang kepalangmerahan, Tribakti PMR, dan praktik pertolongan pertama.">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                            <span class="field-label mb-0">Aturan Deskripsi Khusus Per Kelas <span
+                                                    class="text-xs font-normal text-gray-500">(opsional — menimpa deskripsi standar pada kelas tertentu)</span></span>
+                                            <button type="button" data-action="addEkstraMasterRule"
+                                                class="btn-secondary btn-xs"><i class="fas fa-plus mr-1"
+                                                    aria-hidden="true"></i> Tambah Aturan Kelas</button>
+                                        </div>
+                                        <div id="ex-rules-list" class="space-y-2"></div>
                                     </div>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 mt-4 justify-end">
+                                    <button type="button" data-action="seedOfficialEkstraRules"
+                                        class="btn-secondary mr-auto"><i class="fas fa-sync-alt mr-1.5"
+                                            aria-hidden="true"></i> Terapkan Standar 8 Ekstra</button>
                                     <button type="button" data-action="resetEkstraForm"
                                         class="btn-secondary btn-icon-only" title="Bersihkan formulir"
                                         aria-label="Bersihkan formulir"><i class="fas fa-eraser"
@@ -2292,9 +2328,9 @@
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2.5 mt-4 pt-4 border-t border-gray-200">
-                        <button type="button" data-action="portalPrintSts" class="btn-secondary"><i
+                        <button type="button" id="portal-btn-sts" data-action="portalPrintSts" class="btn-secondary"><i
                                 class="fas fa-print mr-1.5" aria-hidden="true"></i> Cetak Rapor STS (A4)</button>
-                        <button type="button" data-action="portalPrintSas" class="btn-primary"><i
+                        <button type="button" id="portal-btn-sas" data-action="portalPrintSas" class="btn-primary"><i
                                 class="fas fa-print mr-1.5" aria-hidden="true"></i> Cetak Rapor SAS / Akhir
                             (A4)</button>
                     </div>

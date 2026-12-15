@@ -332,7 +332,7 @@
       anchor: '#k-table',
       keyParts: ['#k-sem', '#k-thn', '#k-kelas', '#k-kegiatan-select'],
       fields: ['#k-table'],
-      rowFields: { '#k-table': ['tr[data-nis]', ['.k-dim-val', '.k-desc']] },
+      rowFields: { '#k-table': ['tr[data-nis]', ['.k-dim-val']] },
       describe: parts => 'Kegiatan ' + (parts[3] || '-'),
       onRestore: () => {}
     },
@@ -386,8 +386,7 @@
           row.querySelectorAll('.k-dim-val').forEach(sel => {
             if (!sel.disabled && sel.dataset.dim) dims[sel.dataset.dim] = sel.value;
           });
-          const descEl = row.querySelector('.k-desc');
-          rows[id] = { dims, desc: (descEl && !descEl.disabled) ? descEl.value : undefined };
+          rows[id] = { dims };
           return;
         }
         const vals = {};
@@ -520,8 +519,6 @@
               sel.value = vals.dims[dk] || '';
             }
           });
-          const descEl = row.querySelector('.k-desc');
-          if (descEl && !descEl.disabled && vals.desc !== undefined) descEl.value = vals.desc;
           return;
         }
         Object.keys(vals).forEach(cs => {
@@ -2220,6 +2217,8 @@
   const PORTAL_MENU_HIDDEN = true;
   const GOOGLE_DOCS_TEMPLATE_HIDDEN = true;
   const BULK_PRINT_HIDDEN = true;
+  const KOK_FORM_HIDDEN = true;
+  const KOK_NARASI_TAB_HIDDEN = true;
   const MENU_GROUP_BY_PAGE = {
     'p-dashboard': 'Menu Utama',
     'p-capaian': 'Penilaian & Rapor',
@@ -2392,6 +2391,8 @@
     if (id === 'p-tahfidz') { applyPageReadOnlyUi('p-tahfidz'); loadTahfidz(); }
     if (id === 'p-kokurikuler') {
       applyPageReadOnlyUi('p-kokurikuler');
+      $('#k-act-form')?.classList.toggle('hidden', KOK_FORM_HIDDEN);
+      $('#kok-tab-narasi')?.classList.toggle('hidden', KOK_NARASI_TAB_HIDDEN);
       const kokPrefId = pendingKokActId;
       pendingKokActId = '';
       switchKokTab(activeKokTab, true);
@@ -2434,14 +2435,15 @@
     }
   }
   function switchKokTab(tab, silent) {
-    activeKokTab = (tab === 'nilai' || tab === 'narasi') ? tab : 'kegiatan';
+    activeKokTab = (tab === 'nilai' || (tab === 'narasi' && !KOK_NARASI_TAB_HIDDEN)) ? tab : 'kegiatan';
     const isNilai = activeKokTab === 'nilai';
-    const isNarasi = activeKokTab === 'narasi';
+    const isNarasi = activeKokTab === 'narasi' && !KOK_NARASI_TAB_HIDDEN;
     $('#view-kok-kegiatan')?.classList.toggle('hidden', isNilai || isNarasi);
     $('#view-kok-nilai')?.classList.toggle('hidden', !isNilai);
     $('#view-kok-narasi')?.classList.toggle('hidden', !isNarasi);
     $('#kok-tab-kegiatan')?.setAttribute('aria-selected', String(activeKokTab === 'kegiatan'));
     $('#kok-tab-nilai')?.setAttribute('aria-selected', String(isNilai));
+    $('#kok-tab-narasi')?.classList.toggle('hidden', KOK_NARASI_TAB_HIDDEN);
     $('#kok-tab-narasi')?.setAttribute('aria-selected', String(isNarasi));
     scheduleTabSync();
     if (!silent && isNilai) {
@@ -3975,8 +3977,7 @@
           row.querySelectorAll('.k-dim-val').forEach(sel => {
             if (!sel.disabled && sel.dataset.dim) dims[sel.dataset.dim] = sel.value;
           });
-          const descEl = row.querySelector('.k-desc');
-          rows[id] = { dims, desc: (descEl && !descEl.disabled) ? descEl.value : undefined };
+          rows[id] = { dims };
           return;
         }
         const vals = {};
@@ -5367,7 +5368,9 @@
       const priIcon = document.createElement('i'); priIcon.className = 'fas fa-clipboard-check mr-1'; priIcon.setAttribute('aria-hidden', 'true');
       pri.append(priIcon, document.createTextNode(isKokWalas() ? 'Isi Nilai Siswa' : 'Lihat Nilai'));
       actions.appendChild(pri);
-      actions.appendChild(makeIconBtn({ className: 'notion-btn btn-icon-only kok-waka-only', icon: 'fa-pen', title: 'Ubah kegiatan ' + (keg.judul || ''), ariaLabel: 'Ubah kegiatan kokurikuler', action: 'editKokurikulerAct', dataset: { id: keg.id } }));
+      if (!KOK_FORM_HIDDEN) {
+        actions.appendChild(makeIconBtn({ className: 'notion-btn btn-icon-only kok-waka-only', icon: 'fa-pen', title: 'Ubah kegiatan ' + (keg.judul || ''), ariaLabel: 'Ubah kegiatan kokurikuler', action: 'editKokurikulerAct', dataset: { id: keg.id } }));
+      }
       actions.appendChild(makeIconBtn({ className: 'notion-btn btn-icon-only btn-icon-danger kok-waka-only', icon: 'fa-trash-alt', title: 'Hapus kegiatan ' + (keg.judul || ''), ariaLabel: 'Hapus kegiatan kokurikuler', action: 'deleteKokurikulerAct', dataset: { id: keg.id } }));
       card.appendChild(actions);
       box.appendChild(card);
@@ -5401,20 +5404,20 @@
       ? '<option value="">-</option>' + d.skalaOptions.map(s => '<option value="' + esc(s.kode) + '">' + esc(s.nama) + '</option>').join('')
       : '<option value="">-</option>' + KOKURIKULER_LEVELS.map((lv, i) => '<option value="' + lv + '">' + esc(KOKURIKULER_SCALES[i] || lv) + '</option>').join('');
 
-    let html = '<table class="data-table" style="min-width:' + (460 + dims.length * 145) + 'px"><thead><tr>'
+    let html = '<table class="data-table" style="min-width:' + (340 + dims.length * 145) + 'px"><thead><tr>'
       + '<th style="width:42px">No</th><th style="width:95px">NIS</th><th style="width:190px">Nama Siswa</th>';
     dims.forEach(dk => {
       const info = dimMap[dk];
       html += '<th class="center" style="min-width:138px" title="' + esc(info ? info.nama : dk) + '">' + esc(info ? info.singkat : dk) + '</th>';
     });
-    html += '<th style="min-width:260px">Deskripsi Proses Kokurikuler</th></tr></thead><tbody>';
+    html += '</tr></thead><tbody>';
 
     siswa.forEach((s, idx) => {
       html += '<tr data-nis="' + esc(s.nis) + '"><td>' + (idx + 1) + '</td><td class="mono text-xs">' + esc(s.nis) + '</td><td class="font-semibold">' + esc(s.nama) + '</td>';
       dims.forEach(dk => {
         html += '<td class="center"><select class="k-dim-val" data-dim="' + esc(dk) + '">' + scOpts + '</select></td>';
       });
-      html += '<td><textarea class="input-field k-desc" rows="2" maxlength="500" style="min-height:48px;font-size:.84rem" placeholder="Opsional: catatan perkembangan siswa…"></textarea></td></tr>';
+      html += '</tr>';
     });
     tbl.innerHTML = html + '</tbody></table>';
 
@@ -5426,8 +5429,6 @@
         const v = normalizeKokurikulerScaleClient(rawV);
         if (v) sel.value = v;
       });
-      const desc = row.querySelector('.k-desc');
-      if (desc) desc.value = entry.deskripsi || '';
     });
     const optList = Array.isArray(d.skalaOptions) && d.skalaOptions.length
       ? d.skalaOptions
@@ -5655,6 +5656,7 @@
     $('#k-score-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function editKokurikulerAct(button) {
+    if (KOK_FORM_HIDDEN) return;
     if (!isKokWaka()) return toast('Hanya Waka Kurikulum yang dapat mengubah program Kokurikuler.', false);
     const id = button?.dataset?.id || '';
     const keg = ((KOKURIKULER_CACHE && KOKURIKULER_CACHE.kegiatan) || []).find(k => k.id === id);
@@ -5752,7 +5754,7 @@
     const keg = getActiveKokurikulerActivity();
     if (!keg || !KOKURIKULER_CACHE) return toast('Pilih kegiatan kokurikuler terlebih dahulu.', false);
     const dims = keg.dimensiTarget || [];
-    const header = ['NIS', 'Nama Siswa', ...dims, 'Deskripsi Proses'];
+    const header = ['NIS', 'Nama Siswa', ...dims];
     // Nilai ditulis sebagai NAMA tahap (bukan kode L3) supaya guru nyaman
     // mengedit di Excel; saat diunggah kembali namanya dinormalkan ke level.
     const rows = $$('#k-table tr[data-nis]').map(row => {
@@ -5762,8 +5764,7 @@
         const v = row.querySelector('.k-dim-val[data-dim="' + dk + '"]')?.value || '';
         return v ? kokurikulerScaleLabelClient(v) : '';
       });
-      const desc = row.querySelector('.k-desc')?.value || '';
-      return [nis, nama, ...vals, desc];
+      return [nis, nama, ...vals];
     });
     if (!rows.length) return toast('Belum ada data siswa di tabel.', false);
     const wb = XLSX.utils.book_new();
@@ -5787,7 +5788,6 @@
         const hdr = (rawRows[0] || []).map(h => String(h || '').trim());
         const nisIdx = hdr.findIndex(h => /^nis$/i.test(h));
         if (nisIdx < 0) return toast('Kolom NIS tidak ditemukan pada file Excel.', false);
-        const descIdx = hdr.findIndex(h => /deskripsi/i.test(h));
         const dimIdx = {};
         (keg.dimensiTarget || []).forEach(dk => {
           const i = hdr.findIndex(h => h.toLowerCase() === dk.toLowerCase());
@@ -5811,10 +5811,6 @@
               else invalidScaleCount++;
             }
           });
-          if (descIdx >= 0) {
-            const desc = tr.querySelector('.k-desc');
-            if (desc && r[descIdx] !== undefined) desc.value = String(r[descIdx] || '').trim();
-          }
           applied++;
         });
         draftTouch('kokurikuler');
@@ -5837,7 +5833,7 @@
       return {
         nis: tr.dataset.nis,
         dimensiNilai: dimensiNilai,
-        deskripsi: (tr.querySelector('.k-desc')?.value || '').trim()
+        deskripsi: ''
       };
     });
     if (!rows.length) return toast('Belum ada siswa untuk disimpan.', false);

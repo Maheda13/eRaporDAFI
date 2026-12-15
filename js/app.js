@@ -2300,7 +2300,7 @@
       ['p-dashboard','fas fa-home','Dashboard'], ['p-siswa','fas fa-user-graduate','Data Siswa'],
       ['p-akun','fas fa-user-shield','Akun & Reset'], ['p-plotting','fas fa-diagram-project','Penugasan'],
       ['p-pengaturan','fas fa-sliders-h','Sekolah & Periode'],
-      ['p-induk','fas fa-book-open','Buku Induk & Transkrip']
+      ['p-rapor','fas fa-print','Rapor'], ['p-induk','fas fa-book-open','Buku Induk & Transkrip']
     ],
     'Waka Kurikulum': [
       ['p-dashboard','fas fa-home','Dashboard'], ['p-kokurikuler','fas fa-compass','Kokurikuler'],
@@ -6916,8 +6916,8 @@
     let classes = DATA.kelas || [];
     if (USER.role === 'Wali Kelas' && USER.waliKelasOf) classes = [USER.waliKelasOf];
     const kelas = $('#ar-kelas');
-    // Cetak rapor arsip hanya Wali Kelas (selaras gerbang server assertReportAccess_).
-    $('#ar-print-card')?.classList.toggle('hidden', USER.role !== 'Wali Kelas');
+    // Cetak rapor arsip untuk Wali Kelas dan Operator (selaras gerbang server assertReportAccess_).
+    $('#ar-print-card')?.classList.toggle('hidden', USER.role !== 'Wali Kelas' && USER.role !== 'Operator');
     if (kelas) {
       setOptions(kelas, classes);
       if (USER.role === 'Wali Kelas' && USER.waliKelasOf) { kelas.value = USER.waliKelasOf; kelas.disabled = true; }

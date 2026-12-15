@@ -5490,7 +5490,7 @@
     if (Array.isArray(d.rekapRapor) && d.rekapRapor.length) return d.rekapRapor;
     const kegList = d.kegiatan || [];
     const valByPair = {};
-    (d.nilai || []).forEach(n => { valByPair[n.nis + '|' + n.kegiatanId] = n; });
+    sortRaportNilaiList(d.nilai).forEach(n => { valByPair[n.nis + '|' + n.kegiatanId] = n; });
     return (d.siswa || []).map(stu => {
       const entries = [], kegInfo = [];
       kegList.forEach(keg => {
@@ -6098,7 +6098,7 @@
     if (paragraph) {
       return '<div class="r-sampel-box">'
         + '<div class="r-sampel-box-head">Kokurikuler</div>'
-        + '<div class="r-sampel-box-body">' + esc(paragraph) + '</div></div>';
+        + '<div class="r-sampel-box-body r-sampel-box-body--kok">' + esc(paragraph) + '</div></div>';
     }
     const blocks = kokList.map(k => {
       const dn = k.dimensiNilai || {};
@@ -6121,7 +6121,44 @@
     });
     return '<div class="r-sampel-box">'
       + '<div class="r-sampel-box-head">Kokurikuler</div>'
-      + '<div class="r-sampel-box-body">' + blocks.join('') + '</div></div>';
+      + '<div class="r-sampel-box-body r-sampel-box-body--kok">' + blocks.join('') + '</div></div>';
+  }
+  function raporMapelOrderIndex(kodeMapel, namaMapel) {
+    const k = String(kodeMapel || '').trim().toUpperCase();
+    const codeIdx = {
+      PAI: 0, PP: 1, PPKN: 1, PKN: 1, BIND: 2, BIN: 2, MTK: 3, MAT: 3,
+      IPA: 4, IPS: 5, BING: 6, BIG: 6, PJOK: 7, TIK: 8, INF: 8,
+      PKY: 9, PRAKARYA: 9, BJW: 10, BTQ: 11, BARB: 12, ARB: 12
+    };
+    if (Object.prototype.hasOwnProperty.call(codeIdx, k)) return codeIdx[k];
+    const norm = String(namaMapel || '').toLowerCase()
+      .replace(/muatan lokal\s*:\s*/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!norm) return 999;
+    if (norm.startsWith('pendidikan agama islam') || norm === 'pai') return 0;
+    if (norm.startsWith('pendidikan pancasila') || norm === 'ppkn' || norm === 'pkn') return 1;
+    if (norm.startsWith('bahasa indonesia')) return 2;
+    if (norm.startsWith('matematika')) return 3;
+    if (norm.startsWith('ilmu pengetahuan alam') || norm === 'ipa') return 4;
+    if (norm.startsWith('ilmu pengetahuan sosial') || norm === 'ips') return 5;
+    if (norm.startsWith('bahasa inggris')) return 6;
+    if (norm.startsWith('pendidikan jasmani') || norm.includes('olah raga') || norm === 'pjok') return 7;
+    if (norm.startsWith('informatika') || norm === 'tik') return 8;
+    if (norm.startsWith('prakarya')) return 9;
+    if (norm.includes('bahasa jawa')) return 10;
+    if (norm.startsWith('baca tulis al') || norm === 'btq') return 11;
+    if (norm.startsWith('bahasa arab')) return 12;
+    return 999;
+  }
+  function sortRaportNilaiList(list) {
+    return (list || []).slice().sort((a, b) => {
+      const ia = raporMapelOrderIndex(a && a.kodeMapel, a && a.mapel);
+      const ib = raporMapelOrderIndex(b && b.kodeMapel, b && b.mapel);
+      if (ia !== ib) return ia - ib;
+      return String((a && a.mapel) || '').localeCompare(String((b && b.mapel) || ''), 'id');
+    });
   }
   function formatSampelSemester(sem) {
     const s = String(sem || '').trim().toLowerCase();
@@ -6180,6 +6217,7 @@
       + '<tr><td class="lbl">Tahun Ajaran</td><td class="sep">:</td><td class="val">' + esc((d.meta && d.meta.thn) || '') + '</td></tr>'
       + '</table></div></td></tr></thead>';
 
+    const sortedNilai = sortRaportNilaiList(d.nilai);
     let nilaiHtml = '';
     if (isSts) {
       nilaiHtml = '<table class="r-sampel-table"><thead><tr>'
@@ -6187,26 +6225,26 @@
         + (hasProyek ? '<th style="width:52px">Proyek</th>' : '')
         + '<th style="width:48px">STS</th><th style="width:60px">Nilai<br>Akhir</th><th>Capaian Kompetensi Tengah Semester</th>'
         + '</tr></thead><tbody>';
-      (d.nilai || []).forEach((n, i) => {
+      sortedNilai.forEach((n, i) => {
         nilaiHtml += '<tr><td class="r-tc">' + (i + 1) + '</td><td>' + esc(n.mapel) + '</td>'
           + '<td class="r-tc">' + esc(n.rataUh ?? '-') + '</td>'
           + (hasProyek ? '<td class="r-tc">' + esc(n.proyek ?? '-') + '</td>' : '')
           + '<td class="r-tc">' + esc(n.sts ?? '-') + '</td>'
           + '<td class="r-tc">' + esc(n.nilai ?? '-') + '</td>'
-          + '<td class="r-cap">' + esc(n.capaian || '') + '</td></tr>';
+          + '<td class="r-cap r-cap--kompetensi">' + esc(n.capaian || '') + '</td></tr>';
       });
-      if (!(d.nilai || []).length) nilaiHtml += '<tr><td colspan="' + (hasProyek ? 7 : 6) + '" class="r-tc">Belum ada nilai tersimpan.</td></tr>';
+      if (!sortedNilai.length) nilaiHtml += '<tr><td colspan="' + (hasProyek ? 7 : 6) + '" class="r-tc">Belum ada nilai tersimpan.</td></tr>';
       nilaiHtml += '</tbody></table>';
     } else {
       nilaiHtml = '<table class="r-sampel-table"><thead><tr>'
         + '<th style="width:34px">No</th><th style="width:184px">Mata Pelajaran</th><th style="width:66px">Nilai<br>Akhir</th><th>Capaian Kompetensi</th>'
         + '</tr></thead><tbody>';
-      (d.nilai || []).forEach((n, i) => {
+      sortedNilai.forEach((n, i) => {
         nilaiHtml += '<tr><td class="r-tc">' + (i + 1) + '</td><td>' + esc(n.mapel) + '</td>'
           + '<td class="r-tc">' + esc(n.nilai ?? '-') + '</td>'
-          + '<td class="r-cap">' + esc(n.capaian || '') + '</td></tr>';
+          + '<td class="r-cap r-cap--kompetensi">' + esc(n.capaian || '') + '</td></tr>';
       });
-      if (!(d.nilai || []).length) nilaiHtml += '<tr><td colspan="4" class="r-tc">Belum ada nilai tersimpan.</td></tr>';
+      if (!sortedNilai.length) nilaiHtml += '<tr><td colspan="4" class="r-tc">Belum ada nilai tersimpan.</td></tr>';
       nilaiHtml += '</tbody></table>';
     }
 
@@ -6221,7 +6259,7 @@
       eksHtml = '<table class="r-sampel-table"><thead><tr>'
         + '<th style="width:32px">No</th><th colspan="2" style="width:230px">Ekstrakurikuler</th><th>Keterangan</th>'
         + '</tr></thead><tbody>';
-      const minRows = isSts ? eksList.length : Math.max(3, eksList.length);
+      const minRows = Math.max(2, eksList.length);
       for (let i = 0; i < minRows; i++) {
         const ex = eksList[i];
         if (ex) {
@@ -6245,7 +6283,7 @@
       + '</tbody></table>'
       + '<div class="r-sampel-box" style="margin-bottom:0">'
       + '<div class="r-sampel-box-head">Catatan Wali Kelas</div>'
-      + '<div class="r-sampel-box-body r-sampel-box-body--center">' + esc(cat.catatan || '-')
+      + '<div class="r-sampel-box-body r-sampel-box-body--catatan r-sampel-box-body--center"><div>' + esc(cat.catatan || '-') + '</div>'
       + (sikapAllowed && (cat.spiritual || cat.sosial) ? '<div style="margin-top:4px;font-size:8pt;color:#374151">Sikap Spiritual: ' + esc(cat.spiritual || '-') + ' · Sosial: ' + esc(cat.sosial || '-') + '</div>' : '')
       + '</div></div></div>';
 
@@ -6257,25 +6295,25 @@
 
     const tanggapanHtml = '<div class="r-sampel-box">'
       + '<div class="r-sampel-box-head">Tanggapan Orang Tua/ Wali Murid</div>'
-      + '<div class="r-sampel-box-body" style="min-height:52px"></div></div>';
+      + '<div class="r-sampel-box-body r-sampel-box-body--tanggapan"></div></div>';
 
     const nipTxt = String(sek.nipKepala || '').trim();
     const waliNameTxt = formatPersonNameTitleCase(d.waliKelas || '') || '.........................';
     const kepsekNameTxt = formatPersonNameTitleCase(sek.kepalaSekolah || '') || '.........................';
     const sigBlock = isSts
       ? '<footer class="r-sampel-ttd two-col">'
-        + '<div class="r-sampel-ttd-col"><div><br>Orang Tua Murid,</div><div style="margin-top:48px">. . . . . . . . . . . . . . . . . . . . .</div></div>'
+        + '<div class="r-sampel-ttd-col"><div><br>Orang Tua Murid,</div><div class="r-sampel-ttd-sign">. . . . . . . . . . . . . . . . . . . . .</div></div>'
         + '<div class="r-sampel-ttd-col"><div>' + esc(kota) + ', ' + esc(tgl) + '<br>Wali kelas,</div>'
-        + '<div style="margin-top:48px"><span class="r-sampel-ttd-name r-sig-name">' + esc(waliNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
+        + '<div class="r-sampel-ttd-sign"><span class="r-sampel-ttd-name r-sig-name">' + esc(waliNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
         + '</footer>'
       : '<footer class="r-sampel-ttd">'
-        + '<div class="r-sampel-ttd-col"><div><br>Orang Tua Murid,</div><div style="margin-top:48px">. . . . . . . . . . . . . . . . . . . . .</div></div>'
+        + '<div class="r-sampel-ttd-col"><div><br>Orang Tua Murid,</div><div class="r-sampel-ttd-sign">. . . . . . . . . . . . . . . . . . . . .</div></div>'
         + '<div class="r-sampel-ttd-col"><div><br>Kepala Sekolah,</div>'
-        + '<div style="margin-top:48px"><span class="r-sampel-ttd-name r-sig-name">' + esc(kepsekNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span>'
+        + '<div class="r-sampel-ttd-sign"><span class="r-sampel-ttd-name r-sig-name">' + esc(kepsekNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span>'
         + (nipTxt ? '<div style="font-size:8.5pt" class="r-sig-name">' + esc(/^(NIP|NIY)/i.test(nipTxt) ? nipTxt : 'NIP. ' + nipTxt) + '</div>' : '')
         + '</div></div>'
         + '<div class="r-sampel-ttd-col"><div>' + esc(kota) + ', ' + esc(tgl) + '<br>Wali kelas,</div>'
-        + '<div style="margin-top:48px"><span class="r-sampel-ttd-name r-sig-name">' + esc(waliNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
+        + '<div class="r-sampel-ttd-sign"><span class="r-sampel-ttd-name r-sig-name">' + esc(waliNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
         + '</footer>';
 
     return '<article class="r-print-sheet">'
@@ -6324,7 +6362,7 @@
     const table = document.createElement('table'); table.className = 'data-table mb-5';
     const header = document.createElement('thead'); header.innerHTML = '<tr><th>Mata Pelajaran</th><th class="center" style="width:8rem">Nilai Akhir</th><th>Deskripsi Capaian</th></tr>';
     const tbody = document.createElement('tbody');
-    (d.nilai || []).forEach(n => {
+    sortRaportNilaiList(d.nilai).forEach(n => {
       const tr = document.createElement('tr');
       [n.mapel, n.nilai, n.capaian].forEach((v, i) => {
         const td = document.createElement('td');

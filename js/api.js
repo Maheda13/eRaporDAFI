@@ -44,7 +44,8 @@
     'getProgressSummary',    // rekap progres Admin/Waka
     'getCapaianTracking',    // tracking Capaian periode aktif Admin/Waka
     'getMonitoringData',     // leger Admin/Waka
-    'getAssignmentList'      // metadata akun & penugasan — 1 baca untuk 2 halaman
+    'getAssignmentList',     // metadata akun & penugasan — 1 baca untuk 2 halaman
+    'getSiswaList'           // daftar siswa — dipakai prefetch & p-siswa
   ];
   // Seluruh aksi BACA di routeRequest_ (mirror code.gs — bukan prefiks `get*`,
   // supaya aksi tulis yang namanya tak biasa tetap terbaca sebagai tulis).
@@ -253,12 +254,22 @@
         // ContentService me-redirect; browser mengikuti otomatis (redirect:'follow'
         // adalah default). Baca sebagai teks dulu agar JSON rusak terdeteksi jelas.
         return res.text().then(function (text) {
-          if (!res.ok && !text) throw makeError('HTTP_' + res.status, 'Server merespons ' + res.status + '.');
-          var parsed;
-          try { parsed = JSON.parse(text); }
-          catch (_) { throw makeError('BAD_RESPONSE', 'Respons server bukan JSON yang valid.'); }
-          if (parsed && parsed.ok === false && parsed.error) {
-            throw makeError(parsed.error.code || 'UNKNOWN', parsed.error.message || 'Permintaan gagal.');
+          var parsed = null;
+          if (text) {
+            try { parsed = JSON.parse(text); } catch (_) { parsed = null; }
+          }
+          if (!res.ok) {
+            if (parsed && parsed.ok === false && parsed.error) {
+              throw makeError(parsed.error.code || ('HTTP_' + res.status), parsed.error.message || ('Server merespons ' + res.status + '.'));
+            }
+            throw makeError('HTTP_' + res.status, 'Server merespons ' + res.status + '.');
+          }
+          if (text && parsed === null) {
+            throw makeError('BAD_RESPONSE', 'Respons server bukan JSON yang valid.');
+          }
+          if (parsed && parsed.ok === false) {
+            var errObj = parsed.error || {};
+            throw makeError(errObj.code || 'UNKNOWN', errObj.message || 'Permintaan gagal.');
           }
           var result = parsed ? parsed.data : null;
           if (cacheKey && reqEpoch === cacheEpoch_) cachePut_(cacheKey, result);
@@ -278,7 +289,7 @@
       .finally(function () {
         clearTimeout(timeout);
         if (!silent) spin(false);
-        if (cacheKey) delete inflight_[cacheKey];
+        if (cacheKey && reqEpoch === cacheEpoch_) delete inflight_[cacheKey];
       });
     // Bergabung dengan request identik yang sedang berjalan (prefetch vs klik
     // tab hampir bersamaan). Di-registrasi setelah dibentuk supaya promise sudah

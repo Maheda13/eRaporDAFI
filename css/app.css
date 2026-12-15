@@ -979,6 +979,115 @@ textarea.input-field { height: auto; min-height: 6.5rem; padding: .75rem .9rem; 
 .notion-tag--sts { background: var(--info-soft); color: var(--info-ink); font-weight: 700; }
 .notion-tag--sas { background: var(--red-soft); color: var(--red-dark); font-weight: 700; }
 .notion-tag--capaian { background: var(--proyek-soft); color: var(--proyek-ink); font-weight: 700; }
+.notion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: .9rem;
+}
+.notion-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.05rem;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.24s var(--ease-silky), box-shadow 0.24s var(--ease-silky), border-color 0.2s ease;
+  animation: cardReveal 0.3s var(--ease-silky) both;
+}
+.notion-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+  border-color: var(--border-strong);
+}
+.notion-card--done {
+  border-color: var(--mint-border, rgba(16, 185, 129, 0.35));
+}
+.notion-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .55rem;
+}
+.notion-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+}
+.notion-card-title {
+  margin: 0 0 .32rem;
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.notion-card-desc {
+  margin: 0 0 .7rem;
+  font-size: .8rem;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.notion-props {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  margin-bottom: .75rem;
+}
+.notion-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  width: 100%;
+  margin-bottom: .75rem;
+  font-size: .78rem;
+  color: var(--ink-2);
+}
+.notion-progress-row .wb-meter {
+  flex: 1;
+  width: auto;
+}
+.notion-actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  padding-top: .65rem;
+  border-top: 1px solid var(--border);
+}
+.notion-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  padding: .42rem .82rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.notion-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--red);
+}
+.notion-btn--primary {
+  background: var(--red);
+  border-color: var(--red);
+  color: #FFFFFF;
+}
+.notion-btn--primary:hover {
+  background: var(--red-dark);
+  border-color: var(--red-dark);
+}
 .wb-kind-tabs {
   display: inline-flex; flex-wrap: wrap; gap: .3rem;
   background: var(--surface-3); border: 1px solid var(--border);
@@ -1123,6 +1232,10 @@ textarea.input-field { height: auto; min-height: 6.5rem; padding: .75rem .9rem; 
   max-height: min(70vh, 44rem);
   overscroll-behavior: contain;
 }
+.induk-matrix-wrap.table-wrap {
+  max-height: min(65vh, 38rem);
+  overscroll-behavior: contain;
+}
 
 /* Toolbar simpan yang menempel di bawah viewport selama menggulir halaman
    nilai, supaya tombol Simpan selalu terjangkau tanpa menggulir ke ujung.
@@ -1166,14 +1279,16 @@ textarea.input-field { height: auto; min-height: 6.5rem; padding: .75rem .9rem; 
   text-transform: uppercase; text-align: left; white-space: nowrap;
   padding: .72rem .9rem; border-bottom: 2px solid var(--border);
 }
-#n-table-area .data-table thead tr:first-child th[colspan] {
+#n-table-area .data-table thead tr:first-child th[colspan],
+#ar-table-wrap .data-table thead tr:first-child th[colspan] {
   height: 2.35rem;
   box-sizing: border-box;
   padding: .42rem .75rem;
   vertical-align: middle;
   border-bottom: 1px solid var(--border);
 }
-#n-table-area .data-table thead tr:nth-child(2) th {
+#n-table-area .data-table thead tr:nth-child(2) th,
+#ar-table-wrap .data-table thead tr:nth-child(2) th {
   top: calc(2.35rem - 1px);
   height: 2.2rem;
   box-sizing: border-box;
@@ -1220,17 +1335,38 @@ html[data-theme="dark"] .data-table tbody tr:focus-within .sticky { background: 
   border: 1px solid var(--border); border-radius: 6px;
   padding: .36rem .3rem; transition: border-color .15s, box-shadow .15s;
 }
-.data-table select { font-family: var(--font-body); text-align: left; padding: .4rem .55rem; min-width: 7.5rem; }
+.data-table input.input-field {
+  height: 36px; font-size: .84rem; padding: .35rem .6rem;
+}
+.data-table input.attendance-input {
+  max-width: 5.5rem; height: 36px; margin: 0 auto; display: block;
+}
+.data-table select {
+  font-family: var(--font-body); font-size: .84rem; text-align: left;
+  height: 36px; padding: .35rem 2rem .35rem .55rem; min-width: 7.5rem;
+  appearance: none;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2358595B' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .6rem center;
+}
+html[data-theme="dark"] .data-table select {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23CBD5E1' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+}
+.data-table select:disabled {
+  background-color: var(--gray-light); color: var(--gray); cursor: not-allowed;
+}
 .data-table input[type="number"]:focus,
 .data-table select:focus {
   border-color: var(--red); box-shadow: var(--focus); outline: none;
 }
 .data-table input.grade-input::-webkit-outer-spin-button,
-.data-table input.grade-input::-webkit-inner-spin-button {
+.data-table input.grade-input::-webkit-inner-spin-button,
+.data-table input.attendance-input::-webkit-outer-spin-button,
+.data-table input.attendance-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-.data-table input.grade-input {
+.data-table input.grade-input,
+.data-table input.attendance-input {
   -moz-appearance: textfield;
   appearance: textfield;
 }
@@ -1366,7 +1502,7 @@ body:has(#confirm-bar:not(.hidden)) .toast.toast-visible {
 .r-print-sheet {
   background: #FFFFFF; color: #111827;
   width: 210mm; min-height: 297mm;
-  margin: 0 auto 18px; padding: 13mm 15mm 14mm;
+  margin: 0 auto 18px; padding: 20mm 20mm 25mm 18mm;
   font-family: var(--font-body); font-size: 10pt; line-height: 1.44;
   box-shadow: 0 12px 32px rgba(17, 24, 39, 0.16); border-radius: 4px;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
@@ -1430,7 +1566,7 @@ table.r-print-table tr { break-inside: avoid; page-break-inside: avoid; }
 .r-sig-dot { display: none; font-weight: 400; color: #4B5563; }
 .r-print-foot { margin-top: 10px; font-size: 7.4pt; color: #4B5563; border-top: 1px dashed #CBD5E1; padding-top: 4px; display: flex; justify-content: space-between; }
 
-@page { size: A4 portrait; margin: 10mm 12mm 12mm; }
+@page { size: A4 portrait; margin: 20mm 20mm 25mm 18mm; }
 @media print {
   html, body { height: auto !important; overflow: visible !important; background: #FFFFFF !important; margin: 0 !important; }
   body > *:not(#html-print-root) { display: none !important; }
@@ -1603,8 +1739,10 @@ html[data-theme="dark"] .bg-white,
 html[data-theme="dark"] #k-dim-grid label { background-color: var(--surface) !important; color: var(--ink) !important; }
 html[data-theme="dark"] .hover\:bg-gray-50:hover { background-color: var(--surface-3) !important; }
 html[data-theme="dark"] .bg-blue-50 { background-color: var(--info-soft) !important; border-color: var(--info-border) !important; }
+html[data-theme="dark"] .border-blue-200 { border-color: var(--info-border) !important; }
 html[data-theme="dark"] .text-blue-900,
 html[data-theme="dark"] .text-blue-800 { color: var(--info-ink) !important; }
+html[data-theme="dark"] .text-orange-600,
 html[data-theme="dark"] .text-amber-800 { color: var(--amber-ink) !important; }
 html[data-theme="dark"] .text-emerald-700 { color: var(--mint-ink) !important; }
 html[data-theme="dark"] .border-gray-200 { border-color: var(--border) !important; }

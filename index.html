@@ -428,13 +428,20 @@
                             <div id="dash-workbench-list" role="status" aria-live="polite"></div>
                         </div>
                     </div>
-                    <!-- Peringatan nilai wali kelas — muncul hanya bila ada entri (renderWaliAlert) -->
+                    <!-- Peringatan nilai wali kelas — muncul dalam mode minimize lebih dulu (renderWaliAlert) -->
                     <div id="dash-wali-alert" class="card-shadow hidden mt-5">
-                        <div class="section-head">
-                            <h4>Perhatian Nilai</h4>
-                            <span class="hint" id="dash-wali-alert-hint"></span>
+                        <div id="dash-wali-alert-head" class="section-head"
+                            style="margin-bottom:0;padding-bottom:0;border-bottom:0;align-items:center">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h4>Perhatian Nilai</h4>
+                                <span class="hint" id="dash-wali-alert-hint"></span>
+                            </div>
+                            <button type="button" id="dash-wali-alert-toggle" data-action="toggleWaliAlert"
+                                class="btn-secondary btn-xs" aria-expanded="false"
+                                aria-controls="dash-wali-alert-list"><i class="fas fa-chevron-down mr-1"
+                                    aria-hidden="true"></i> Lihat Detail</button>
                         </div>
-                        <div id="dash-wali-alert-list" role="status" aria-live="polite"></div>
+                        <div id="dash-wali-alert-list" class="hidden mt-4" role="status" aria-live="polite"></div>
                     </div>
                     <div id="dash-progress" class="hidden mt-5">
                         <div class="card-shadow">
@@ -920,6 +927,8 @@
                                 Program Kokurikuler</button>
                             <button type="button" role="tab" aria-selected="false" id="kok-tab-nilai" class="tab">2.
                                 Penilaian 8 Dimensi</button>
+                            <button type="button" role="tab" aria-selected="false" id="kok-tab-rekap"
+                                aria-controls="view-kok-rekap" class="tab kok-waka-only">3. Deskripsi Rapor Siswa</button>
                             <button type="button" role="tab" aria-selected="false" id="kok-tab-narasi"
                                 class="tab kok-waka-only hidden">3. Bank Narasi Rapor</button>
                         </div>
@@ -1037,7 +1046,29 @@
                             </div>
                         </div>
 
-                        <!-- TAB 3: Bank Narasi Rapor (Waka Kurikulum) -->
+                        <!-- TAB 3 (Khusus Waka Kurikulum): Rekap Kalimat Deskripsi Kokurikuler di Rapor -->
+                        <div id="view-kok-rekap" class="hidden kok-waka-only">
+                            <div class="filter-bar">
+                                <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
+                                    <h4 class="text-subhead">Deskripsi Kokurikuler Siap Cetak Rapor</h4>
+                                    <span id="k-rekap-summary" class="badge badge-neutral">Memuat…</span>
+                                </div>
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                                    <div class="flex-1" style="max-width:340px">
+                                        <label for="k-rekap-search" class="sr-only">Cari NIS atau nama siswa</label>
+                                        <input type="search" id="k-rekap-search" class="input-field"
+                                            placeholder="Cari NIS atau nama siswa…">
+                                    </div>
+                                    <button type="button" data-action="exportKokurikulerRekapExcel"
+                                        class="btn-secondary btn-xs"><i class="fas fa-file-excel mr-1"
+                                            aria-hidden="true"></i> Unduh Excel Deskripsi Rapor</button>
+                                </div>
+                                <div id="k-rekap-table" class="table-wrap"
+                                    aria-label="Tabel kalimat deskripsi kokurikuler siswa di rapor"></div>
+                            </div>
+                        </div>
+
+                        <!-- TAB Bank Narasi Rapor (disembunyikan) -->
                         <div id="view-kok-narasi" class="hidden kok-waka-only">
                             <div class="filter-bar">
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">

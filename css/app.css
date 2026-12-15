@@ -597,6 +597,7 @@ html[data-theme="dark"] .btn-icon-only.btn-icon-warn:hover { background: rgba(25
   #topbar { flex-wrap: wrap; gap: .5rem; padding: .55rem .85rem; }
   .topbar-title-group { min-width: 140px; }
   #role-switch-wrap { order: 10; max-width: 100%; }
+  .period-badge { font-size: .74rem; padding: .3rem .65rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .theme-pill { padding: 0 .68rem; }
   .theme-pill span { display: none; }
 }
@@ -667,6 +668,121 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
 @keyframes cardReveal {
   0% { opacity: 0; transform: translateY(10px) scale(0.99); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes tabPanelEnter {
+  0% { opacity: 0; transform: translateY(5px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+[id^="view-"]:not(.hidden),
+#cap-sts-wrap:not(.hidden),
+#cap-sas-wrap:not(.hidden) {
+  animation: tabPanelEnter 0.18s var(--ease-silky) both;
+}
+
+@keyframes softReveal {
+  0% { opacity: 0; transform: translateY(-4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes backdropFadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes rowSlideIn {
+  0% { opacity: 0; transform: translateY(-4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes skShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Akordeon / lipat halus & daftar selesai */
+#dash-wali-alert-toggle i,
+.wb-done-toggle i {
+  transition: transform 0.2s var(--ease-silky);
+}
+#dash-wali-alert-toggle[aria-expanded="true"] i { transform: rotate(180deg); }
+.wb-done-toggle[aria-expanded="true"] i { transform: rotate(90deg); }
+#dash-wali-alert-list:not(.hidden),
+#wb-done-list:not(.hidden),
+details[open] > :not(summary) {
+  animation: softReveal 0.18s var(--ease-silky) both;
+}
+
+/* Backdrop overlay & feedback interaksi kerja guru */
+#mobile-overlay:not(.hidden),
+#confirm-backdrop:not(.hidden),
+#html-print-root:not(.hidden) {
+  animation: backdropFadeIn 0.18s ease-out both;
+}
+#html-print-root:not(.hidden) .print-modal-bar {
+  animation: softReveal 0.2s var(--ease-silky) both;
+}
+#html-print-root:not(.hidden) .r-print-sheet {
+  animation: modal-scale-in 0.22s var(--ease-silky) both;
+}
+.inline-msg:not(:empty),
+.draft-banner:not(.hidden),
+.hint.is-dirty,
+.soft-pop {
+  animation: softReveal 0.18s var(--ease-silky) both;
+}
+.eks-entry.is-new {
+  animation: rowSlideIn 0.18s var(--ease-silky) both;
+}
+
+/* Skeleton shimmer saat mengambil data dari server */
+.sk-wrap {
+  padding: .85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+}
+.sk-row {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr .8fr;
+  gap: .75rem;
+  align-items: center;
+}
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: .85rem;
+}
+.sk-card {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: .95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+}
+.sk-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: skShimmer 1.35s ease-in-out infinite;
+}
+.sk-line--title { height: 15px; width: 58%; }
+.sk-line--sm { height: 10px; width: 38%; }
+
+/* Transisi ringan saat mengganti tema terang <-> gelap (aktif sebentar saat toggle) */
+html.theme-switching,
+html.theme-switching body,
+html.theme-switching #topbar,
+html.theme-switching #sidebar,
+html.theme-switching .card-shadow,
+html.theme-switching .stat-card,
+html.theme-switching .status-card,
+html.theme-switching .filter-bar,
+html.theme-switching .table-wrap,
+html.theme-switching .save-toolbar,
+html.theme-switching .input-field {
+  transition: background-color 0.2s ease, color 0.18s ease, border-color 0.2s ease !important;
 }
 
 /* ============================================================ Komponen Dasar */
@@ -1243,10 +1359,9 @@ textarea.input-field { height: auto; min-height: 6.5rem; padding: .75rem .9rem; 
    tembus pandang dan terbaca di sela tombol. */
 .save-toolbar {
   position: sticky; bottom: 0;
-  /* Harus DI ATAS lapisan dalam tabel: thead .sticky memakai z-index 9 dan
-     sel nama z-index 6. Dengan z-index 8 (nilai awal) baris tabel menembus
-     toolbar dan teksnya terbaca di sela tombol. */
-  z-index: 30;
+  /* Harus di atas lapisan dalam tabel (thead .sticky = 9, sel nama = 6),
+     tetapi tetap di bawah #topbar (15) dan backdrop mobile-overlay (30). */
+  z-index: 12;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
   gap: .75rem;
   margin: 0 -.25rem; padding: .7rem .25rem;
@@ -1279,16 +1394,14 @@ textarea.input-field { height: auto; min-height: 6.5rem; padding: .75rem .9rem; 
   text-transform: uppercase; text-align: left; white-space: nowrap;
   padding: .72rem .9rem; border-bottom: 2px solid var(--border);
 }
-#n-table-area .data-table thead tr:first-child th[colspan],
-#ar-table-wrap .data-table thead tr:first-child th[colspan] {
+#n-table-area .data-table thead tr:first-child th[colspan] {
   height: 2.35rem;
   box-sizing: border-box;
   padding: .42rem .75rem;
   vertical-align: middle;
   border-bottom: 1px solid var(--border);
 }
-#n-table-area .data-table thead tr:nth-child(2) th,
-#ar-table-wrap .data-table thead tr:nth-child(2) th {
+#n-table-area .data-table thead tr:nth-child(2) th {
   top: calc(2.35rem - 1px);
   height: 2.2rem;
   box-sizing: border-box;
@@ -1570,7 +1683,8 @@ table.r-print-table tr { break-inside: avoid; page-break-inside: avoid; }
 @media print {
   html, body { height: auto !important; overflow: visible !important; background: #FFFFFF !important; margin: 0 !important; }
   body > *:not(#html-print-root) { display: none !important; }
-  #html-print-root:not(.hidden) { display: block !important; position: static !important; overflow: visible !important; background: #FFFFFF !important; }
+  #html-print-root:not(.hidden) { display: block !important; position: static !important; overflow: visible !important; background: #FFFFFF !important; animation: none !important; }
+  #html-print-root *, .r-print-sheet, .r-sampel-sheet { animation: none !important; transition: none !important; }
   .print-modal-bar { display: none !important; }
   .html-print-sheets { max-width: none !important; margin: 0 !important; padding: 0 !important; }
   .r-print-sheet {

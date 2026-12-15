@@ -6160,11 +6160,19 @@
       return String((a && a.mapel) || '').localeCompare(String((b && b.mapel) || ''), 'id');
     });
   }
-  function formatSampelSemester(sem) {
+  function formatSampelSemester(sem, kelas) {
     const s = String(sem || '').trim().toLowerCase();
-    if (s === 'ganjil' || s === '1') return '1 (satu)';
-    if (s === 'genap' || s === '2') return '2 (dua)';
-    return String(sem || '-');
+    const isGanjil = (s === 'ganjil' || s === '1');
+    const isGenap = (s === 'genap' || s === '2');
+    if (!isGanjil && !isGenap) return String(sem || '-');
+    const k = String(kelas || '').trim().toUpperCase();
+    let grade = 7;
+    if (/^(?:KELAS\s*)?(IX|9)(?:$|[\s\-_./A-Z])/.test(k) || /\b(IX|9)\b/.test(k)) grade = 9;
+    else if (/^(?:KELAS\s*)?(VIII|8)(?:$|[\s\-_./A-Z])/.test(k) || /\b(VIII|8)\b/.test(k)) grade = 8;
+    else if (/^(?:KELAS\s*)?(VII|7)(?:$|[\s\-_./A-Z])/.test(k) || /\b(VII|7)\b/.test(k)) grade = 7;
+    const words = { 1: 'satu', 2: 'dua', 3: 'tiga', 4: 'empat', 5: 'lima', 6: 'enam' };
+    const num = (grade - 7) * 2 + (isGanjil ? 1 : 2);
+    return num + ' (' + (words[num] || '') + ')';
   }
   /** Format nama pejabat/guru menjadi kapital di awal kata, dengan gelar setelah koma rapi. */
   function formatPersonNameTitleCase(raw) {
@@ -6213,7 +6221,7 @@
       + '<table class="r-meta-right">'
       + '<tr><td class="lbl">Kelas</td><td class="sep">:</td><td class="val">' + esc(siswa.kelas || '') + '</td></tr>'
       + '<tr><td class="lbl">Fase</td><td class="sep">:</td><td class="val">' + esc(fase) + '</td></tr>'
-      + '<tr><td class="lbl">Semester</td><td class="sep">:</td><td class="val">' + esc(formatSampelSemester(d.meta && d.meta.sem)) + '</td></tr>'
+      + '<tr><td class="lbl">Semester</td><td class="sep">:</td><td class="val">' + esc(formatSampelSemester(d.meta && d.meta.sem, siswa.kelas)) + '</td></tr>'
       + '<tr><td class="lbl">Tahun Ajaran</td><td class="sep">:</td><td class="val">' + esc((d.meta && d.meta.thn) || '') + '</td></tr>'
       + '</table></div></td></tr></thead>';
 

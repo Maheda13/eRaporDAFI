@@ -921,7 +921,7 @@
                             <button type="button" role="tab" aria-selected="false" id="kok-tab-nilai" class="tab">2.
                                 Penilaian 8 Dimensi</button>
                             <button type="button" role="tab" aria-selected="false" id="kok-tab-narasi"
-                                class="tab kok-waka-only">3. Bank Narasi Rapor</button>
+                                class="tab kok-waka-only hidden">3. Bank Narasi Rapor</button>
                         </div>
                         <div id="k-act-status" role="status" aria-live="polite"
                             class="mb-2 text-sm font-bold min-h-[1.25rem]"></div>
@@ -929,7 +929,7 @@
                         <div id="view-kok-kegiatan">
                             <div id="k-act-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5"></div>
 
-                            <div class="filter-bar mb-2 kok-waka-only" id="k-act-form">
+                            <div class="filter-bar mb-2 kok-waka-only hidden" id="k-act-form">
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
                                     <h4 id="k-form-title" class="text-subhead">Tambah / Ubah Kegiatan Kokurikuler
                                     </h4>
@@ -995,7 +995,7 @@
                         <div id="view-kok-nilai" class="hidden">
                             <div id="k-score-card" class="filter-bar">
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
-                                    <h4 class="text-subhead">Penilaian Dimensi &amp; Deskripsi Siswa</h4>
+                                    <h4 class="text-subhead">Penilaian 8 Dimensi Siswa</h4>
                                     <span id="k-skala-hint" class="hint">Skala Penilaian: Mulai Berkembang ·
                                         Berkembang · Cakap · Mahir</span>
                                 </div>
@@ -1008,8 +1008,8 @@
                                         <button type="button" data-action="applyKokurikulerBshAll" id="k-bsh-all-btn"
                                             class="btn-secondary btn-xs"><i class="fas fa-check-double mr-1"
                                                 aria-hidden="true"></i> Terapkan Cakap Kosong</button>
-                                        <button type="button" data-action="generateKokurikulerDescAll"
-                                            class="btn-secondary btn-xs"><i class="fas fa-wand-magic-sparkles mr-1"
+                                        <button type="button" data-action="generateKokurikulerDescAll" id="k-gen-desc-btn"
+                                            class="btn-secondary btn-xs hidden"><i class="fas fa-wand-magic-sparkles mr-1"
                                                 aria-hidden="true"></i> Susun Deskripsi Kosong</button>
                                     </div>
                                 </div>

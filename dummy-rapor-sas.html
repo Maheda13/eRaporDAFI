@@ -94,7 +94,7 @@
       font-weight: 700;
       letter-spacing: .02em;
       text-transform: uppercase;
-      margin: 0 0 14px;
+      margin: 0 0 30px;
       color: #000000;
     }
     .r-sampel-meta {
@@ -145,6 +145,11 @@
       vertical-align: middle;
       line-height: 1.42;
     }
+    table.r-sampel-table td.r-cap--kompetensi {
+      font-size: 9pt;
+      text-align: justify;
+      line-height: 1.38;
+    }
     table.r-sampel-table tr { break-inside: avoid; page-break-inside: avoid; }
     .r-tc { text-align: center; }
 
@@ -172,6 +177,15 @@
       line-height: 1.44;
       min-height: 40px;
     }
+    .r-sampel-box-body--kok { font-size: 9pt; text-align: justify; line-height: 1.4; }
+    .r-sampel-box-body--catatan {
+      font-size: 9pt;
+      text-align: justify;
+      line-height: 1.32;
+      padding: 5px 10px;
+      min-height: 0;
+    }
+    .r-sampel-box-body--tanggapan { min-height: 82px; }
     .r-sampel-box-body--center {
       display: flex;
       flex-direction: column;
@@ -187,6 +201,9 @@
       break-inside: avoid;
       page-break-inside: avoid;
     }
+    .r-sampel-split table.r-sampel-table th,
+    .r-sampel-split .r-sampel-box-head { padding: 3.5px 8px; }
+    .r-sampel-split table.r-sampel-table td { padding: 2.5px 8px; line-height: 1.25; }
     .r-sampel-kenaikan {
       border: 1.5px solid #000000;
       padding: 6px 10px;
@@ -203,7 +220,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 18px;
-      margin-top: 16px;
+      margin-top: 20px;
       font-size: 10pt;
       text-align: left;
       color: #000000;
@@ -212,9 +229,10 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 92px;
+      min-height: 112px;
       padding-left: 8px;
     }
+    .r-sampel-ttd-sign { margin-top: 66px; }
     .r-sampel-ttd-name {
       font-weight: 400;
     }
@@ -307,86 +325,86 @@
                     <td class="r-tc">1</td>
                     <td>Pendidikan Agama Islam dan Budi Pekerti</td>
                     <td class="r-tc">87</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam memahami pengertian ghibah, menghindari dan membiasakan perilaku terpuji dengan menjauhi ghibah dalam kehidupan sehari-hari. Menunjukkan penguasaan yang baik dalam memahami perkembangan ilmu pengetahuan pada masa bani umayyah di Andalusia serta meneladani para ilmuwannya dalam menuntut ilmu.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang sangat baik dalam memahami pengertian ghibah, menghindari dan membiasakan perilaku terpuji dengan menjauhi ghibah dalam kehidupan sehari-hari. Menunjukkan penguasaan yang baik dalam memahami perkembangan ilmu pengetahuan pada masa bani umayyah di Andalusia serta meneladani para ilmuwannya dalam menuntut ilmu.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">2</td>
                     <td>Pendidikan Pancasila</td>
                     <td class="r-tc">87</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam menjelaskan kearifan lokal dan perubahan budaya di lingkungannya serta mendeskripsikan nilai penting kerjasama dan gotong royong. Menunjukkan penguasaan yang baik dalam menjelaskan keragaman gender, suku dan budaya di Indonesia serta menjelaskan keragaman agama, ras dan antargolongan di Indonesia.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang baik dalam menjelaskan kearifan lokal dan perubahan budaya di lingkungannya serta mendeskripsikan nilai penting kerjasama dan gotong royong. Menunjukkan penguasaan yang baik dalam menjelaskan keragaman gender, suku dan budaya di Indonesia serta menjelaskan keragaman agama, ras dan antargolongan di Indonesia.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">3</td>
                     <td>Bahasa Indonesia</td>
                     <td class="r-tc">80</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang memadai dalam menentukan dan menganalisis unsur teks berita yang terdapat dalam koran cetak maupun elektronik.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang memadai dalam menentukan dan menganalisis unsur teks berita yang terdapat dalam koran cetak maupun elektronik.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">4</td>
                     <td>Matematika</td>
                     <td class="r-tc">90</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam menyelesaikan permasalahan terkait mengumpulkan, mengelompokkan, menyajikan, dan menganalisis data. Menunjukkan penguasaan yang baik dalam menyelesaikan permasalahan terkait skala dan laju perubahan, proporsi, perbandingan senilai dan berbalik nilai.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang sangat baik dalam menyelesaikan permasalahan terkait mengumpulkan, mengelompokkan, menyajikan, dan menganalisis data. Menunjukkan penguasaan yang baik dalam menyelesaikan permasalahan terkait skala dan laju perubahan, proporsi, perbandingan senilai dan berbalik nilai.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">5</td>
                     <td>Ilmu Pengetahuan Alam</td>
                     <td class="r-tc">88</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam membandingkan jarak, perpindahan, kecepatan, percepatan dan mengaplikasikan Hukum Newton dalam kehidupan sehari-hari. Menunjukkan penguasaan yang baik dalam menganalisis pembeda utama 5 kingdom makhluk hidup melalui proyek sederhana dengan tepat.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang sangat baik dalam membandingkan jarak, perpindahan, kecepatan, percepatan dan mengaplikasikan Hukum Newton dalam kehidupan sehari-hari. Menunjukkan penguasaan yang baik dalam menganalisis pembeda utama 5 kingdom makhluk hidup melalui proyek sederhana dengan tepat.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">6</td>
                     <td>Ilmu Pengetahuan Sosial</td>
                     <td class="r-tc">83</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam mengidentifikasi faktor-faktor penyebab perubahan potensi sumber daya alam dan menganalisis peran masyarakat dalam rantai perekonomian. Menunjukkan penguasaan yang baik dalam mengidentifikasi hubungan antara kondisi geografis dan keberagaman sosial budaya di masyarakat.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang baik dalam mengidentifikasi faktor-faktor penyebab perubahan potensi sumber daya alam dan menganalisis peran masyarakat dalam rantai perekonomian. Menunjukkan penguasaan yang baik dalam mengidentifikasi hubungan antara kondisi geografis dan keberagaman sosial budaya di masyarakat.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">7</td>
                     <td>Bahasa Inggris</td>
                     <td class="r-tc">85</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam memahami serta menyusun descriptive text sederhana terkait orang, benda, dan tempat menggunakan struktur dan unsur kebahasaan yang sesuai. Menunjukkan penguasaan yang baik dalam memahami dan menggunakan bentuk singular dan plural dalam kalimat sederhana dengan tepat sesuai konteks.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang baik dalam memahami serta menyusun descriptive text sederhana terkait orang, benda, dan tempat menggunakan struktur dan unsur kebahasaan yang sesuai. Menunjukkan penguasaan yang baik dalam memahami dan menggunakan bentuk singular dan plural dalam kalimat sederhana dengan tepat sesuai konteks.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">8</td>
                     <td>Pendidikan Jasmani Olah Raga dan Kesehatan</td>
                     <td class="r-tc">89</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam mempraktikkan komponen kebugaran jasmani melalui aktivitas latihan dengan teknik yang benar.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang baik dalam mempraktikkan komponen kebugaran jasmani melalui aktivitas latihan dengan teknik yang benar.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">9</td>
                     <td>Informatika</td>
                     <td class="r-tc">90</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam memahami penggunaan internet sebagai media pembelajaran. Menunjukkan penguasaan yang baik dalam menggunakan aplikasi Canva untuk membuat desain sederhana, serta menghasilkan proyek flyer digital yang kreatif, rapi, dan komunikatif.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang sangat baik dalam memahami penggunaan internet sebagai media pembelajaran. Menunjukkan penguasaan yang baik dalam menggunakan aplikasi Canva untuk membuat desain sederhana, serta menghasilkan proyek flyer digital yang kreatif, rapi, dan komunikatif.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">10</td>
                     <td>Prakarya</td>
                     <td class="r-tc">95</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam membuat diorama dari barang bekas dan mendesain bingkai kreatif dengan memperhatikan fungsi, estetika, &amp; lingkungan, dan mengidentifikasi bahan, alat, dan teknik pengolahan serta merancang desain kemasan produk sederhana.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang sangat baik dalam membuat diorama dari barang bekas dan mendesain bingkai kreatif dengan memperhatikan fungsi, estetika, &amp; lingkungan, dan mengidentifikasi bahan, alat, dan teknik pengolahan serta merancang desain kemasan produk sederhana.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">11</td>
                     <td>Bahasa Jawa</td>
                     <td class="r-tc">93</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang sangat baik dalam menulis gagasan, pikiran, pandangan, arahan atau pesan tertulis untuk berbagai tujuan secara logis, kritis, dan kreatif menggunakan huruf latin dan Aksara Jawa, memahami informasi sederhana dari teks berbahasa Jawa lisan maupun tulisan, serta menyampaikan gagasan sederhana dengan unggah-ungguh basa.</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang sangat baik dalam menulis gagasan, pikiran, pandangan, arahan atau pesan tertulis untuk berbagai tujuan secara logis, kritis, dan kreatif menggunakan huruf latin dan Aksara Jawa, memahami informasi sederhana dari teks berbahasa Jawa lisan maupun tulisan, serta menyampaikan gagasan sederhana dengan unggah-ungguh basa.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">12</td>
                     <td>Baca Tulis Al-Qur'an</td>
                     <td class="r-tc">89</td>
-                    <td class="r-cap">Mampu dengan baik melafalkan ayat-ayat Al-Qur'an sesuai dengan kaidah makhrijul huruf dan tajwid hukum Ghunnah, Nun sukun atau tanwin mim sukun, alif lam ta'rif, Qolqolah, Mad Jaiz Munfashil dan Mad Wajib Muttashil, mempunyai hafalan 1 Juz dan 4 halaman dan sudah tertashih 1 Juz.</td>
+                    <td class="r-cap r-cap--kompetensi">Mampu dengan baik melafalkan ayat-ayat Al-Qur'an sesuai dengan kaidah makhrijul huruf dan tajwid hukum Ghunnah, Nun sukun atau tanwin mim sukun, alif lam ta'rif, Qolqolah, Mad Jaiz Munfashil dan Mad Wajib Muttashil, mempunyai hafalan 1 Juz dan 4 halaman dan sudah tertashih 1 Juz.</td>
                   </tr>
                   <tr>
                     <td class="r-tc">13</td>
                     <td>Bahasa Arab</td>
                     <td class="r-tc">85</td>
-                    <td class="r-cap">Menunjukkan penguasaan yang baik dalam menggunakan kosakata, ungkapan, dan struktur kalimat Bahasa Arab yang berkaitan dengan tema &#1575;&#1604;&#1578;&#1581;&#1610;&#1577; &#1608;&#1575;&#1604;&#1578;&#1593;&#1575;&#1585;&#1601; (perkenalan) dan &#1575;&#1604;&#1571;&#1587;&#1585;&#1577; (keluarga).</td>
+                    <td class="r-cap r-cap--kompetensi">Menunjukkan penguasaan yang baik dalam menggunakan kosakata, ungkapan, dan struktur kalimat Bahasa Arab yang berkaitan dengan tema &#1575;&#1604;&#1578;&#1581;&#1610;&#1577; &#1608;&#1575;&#1604;&#1578;&#1593;&#1575;&#1585;&#1601; (perkenalan) dan &#1575;&#1604;&#1571;&#1587;&#1585;&#1577; (keluarga).</td>
                   </tr>
                 </tbody>
               </table>
 
               <div class="r-sampel-box" id="kokurikuler-section">
                 <div class="r-sampel-box-head">Kokurikuler</div>
-                <div class="r-sampel-box-body">
+                <div class="r-sampel-box-body r-sampel-box-body--kok">
                   Pada semester ini, dalam kegiatan Santri Integrity Program, murid menunjukkan penguasaan dan keteladanan yang sangat baik pada aspek keimanan dan ketakwaan kepada Tuhan YME, kemandirian, kesehatan, dan kewargaan melalui pembiasaan ibadah wajib dan sunah, penerapan adab harian, serta kedisiplinan menjaga kebersihan dan ketertiban lingkungan. Sementara pada kegiatan Speak Up: Show Your Voice, murid menampilkan kemampuan komunikasi, kreativitas, kolaborasi, dan penalaran kritis yang menonjol dalam mengeksplorasi bahasa asing (Bahasa Arab, Bahasa Inggris, maupun bilingual) melalui penyajian karya sesuai minatnya (pembaca berita, vlog, maupun drama bertema anti-perundungan). Pertahankan konsistensi dalam menjaga kedisiplinan ibadah dan adab harian sebagai inspirasi bagi teman sebaya, serta terus kembangkan keberanian dan kefasihan dalam menyampaikan gagasan berbahasa asing.
                 </div>
               </div>
@@ -412,12 +430,6 @@
                     <td class="r-tc" style="width:84px">Sangat baik</td>
                     <td class="r-cap">Mampu membuat desain karakter secara manual maupun digital.</td>
                   </tr>
-                  <tr>
-                    <td class="r-tc">3</td>
-                    <td style="width:146px">--</td>
-                    <td class="r-tc" style="width:84px">--</td>
-                    <td class="r-tc">--</td>
-                  </tr>
                 </tbody>
               </table>
 
@@ -434,7 +446,7 @@
                 </table>
                 <div class="r-sampel-box" style="margin-bottom:0">
                   <div class="r-sampel-box-head">Catatan Wali Kelas</div>
-                  <div class="r-sampel-box-body r-sampel-box-body--center">Kesuksesan dimulai dari kemauan untuk terus belajar dan berusaha menjadi lebih baik setiap hari.</div>
+                  <div class="r-sampel-box-body r-sampel-box-body--catatan r-sampel-box-body--center"><div>Kesuksesan dimulai dari kemauan untuk terus belajar dan berusaha menjadi lebih baik setiap hari.</div></div>
                 </div>
               </div>
 
@@ -443,24 +455,24 @@
               <div class="r-sampel-sign-wrap">
                 <div class="r-sampel-box">
                   <div class="r-sampel-box-head">Tanggapan Orang Tua/ Wali Murid</div>
-                  <div class="r-sampel-box-body" style="min-height:52px"></div>
+                  <div class="r-sampel-box-body r-sampel-box-body--tanggapan"></div>
                 </div>
 
                 <footer class="r-sampel-ttd">
                   <div class="r-sampel-ttd-col">
                     <div><br>Orang Tua Murid,</div>
-                    <div style="margin-top:48px">. . . . . . . . . . . . . . . . . . . . .</div>
+                    <div class="r-sampel-ttd-sign">. . . . . . . . . . . . . . . . . . . . .</div>
                   </div>
                   <div class="r-sampel-ttd-col">
                     <div><br>Kepala Sekolah,</div>
-                    <div style="margin-top:48px">
+                    <div class="r-sampel-ttd-sign">
                       <span class="r-sampel-ttd-name r-sig-name">Uswatun Aisah, M.Pd., Gr.</span>
                       <span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span>
                     </div>
                   </div>
                   <div class="r-sampel-ttd-col">
                     <div>Sidoarjo, 20 Juni 2026<br>Wali kelas,</div>
-                    <div style="margin-top:48px">
+                    <div class="r-sampel-ttd-sign">
                       <span class="r-sampel-ttd-name r-sig-name">Rif Atul Mahbubah, S.Ag.</span>
                       <span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span>
                     </div>

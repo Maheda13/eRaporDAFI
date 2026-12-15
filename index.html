@@ -931,10 +931,10 @@
 
                             <div class="filter-bar mb-2 kok-waka-only" id="k-act-form">
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
-                                    <h4 id="k-form-title" class="text-subhead">Pilih / Programkan Kegiatan Kokurikuler
+                                    <h4 id="k-form-title" class="text-subhead">Tambah / Ubah Kegiatan Kokurikuler
                                     </h4>
                                 </div>
-                                <div class="subpanel-card mb-4" id="k-preset-panel">
+                                <div class="subpanel-card mb-4 hidden" id="k-preset-panel">
                                     <label for="k-program-select" class="field-label">Pilih Program Kokurikuler</label>
                                     <div class="flex flex-col sm:flex-row gap-2">
                                         <select id="k-program-select" class="input-field flex-1"></select>
@@ -942,21 +942,22 @@
                                             class="btn-secondary whitespace-nowrap"><i class="fas fa-magic mr-1.5"
                                                 aria-hidden="true"></i> Muat ke Form</button>
                                     </div>
-                                    <div id="k-program-status-hint" class="text-xs text-gray-500 mt-1.5">Pilih program
-                                        tersimpan atau standar Kurikulum Merdeka, lalu centang kelas sasaran.</div>
+                                    <div id="k-program-status-hint" class="text-xs text-gray-500 mt-1.5">Program inti
+                                        sekolah (Santri Integrity Program &amp; Speak Up: Show Your Voice) ditetapkan
+                                        otomatis ke seluruh kelas.</div>
                                 </div>
                                 <input type="hidden" id="k-edit-id" value="">
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
                                     <div><label for="k-judul" class="field-label">Judul Kegiatan / Program</label><input
                                             type="text" id="k-judul" class="input-field" maxlength="120"
-                                            placeholder="mis. 7 Kebiasaan Anak Indonesia Hebat (G7KAIH)"></div>
+                                            placeholder="mis. Santri Integrity Program"></div>
                                     <div><label for="k-tema" class="field-label">Tema / Fokus</label><input type="text"
                                             id="k-tema" class="input-field" maxlength="100"
-                                            placeholder="mis. Gaya Hidup Berkelanjutan"></div>
+                                            placeholder="mis. Penguatan Karakter & Ibadah Harian"></div>
                                     <div class="md:col-span-2"><label for="k-tujuan" class="field-label">Tujuan Akhir
                                             Kegiatan</label><input type="text" id="k-tujuan" class="input-field"
                                             maxlength="250"
-                                            placeholder="mis. Siswa mampu mengolah limbah organik menjadi kompos secara mandiri dan kolaboratif.">
+                                            placeholder="mis. Membiasakan ibadah wajib dan sunah, penerapan adab harian, serta kedisiplinan menjaga kebersihan dan ketertiban lingkungan.">
                                     </div>
                                 </div>
                                 <div class="mb-3">
@@ -1120,7 +1121,7 @@
                             <button type="button" role="tab" id="rapor-tab-archive" aria-controls="p-arsip"
                                 aria-selected="false" class="tab">Arsip</button>
                             <button type="button" role="tab" id="rapor-tab-portal" aria-controls="p-portal-mgr"
-                                aria-selected="false" class="tab">Link Portal Ortu</button>
+                                aria-selected="false" class="tab hidden">Link Portal Ortu</button>
                         </div>
                         <div id="p-cetak" class="rapor-panel">
                             <div class="section-head">
@@ -1436,8 +1437,7 @@
                 <div id="p-siswa" class="page-section hidden">
                     <div class="card-shadow">
                         <div class="section-head">
-                            <h4>Data Siswa &amp; Portal Orang Tua</h4><span class="hint">Kelola data · promosi kelas ·
-                                link portal unik</span>
+                            <h4>Data Siswa</h4><span class="hint">Kelola data siswa · promosi kelas</span>
                         </div>
                         <div class="filter-bar">
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1460,7 +1460,7 @@
                             <button type="button" role="tab" aria-selected="false" id="siswa-tab-promo"
                                 class="tab">Promosi Kelas</button>
                             <button type="button" role="tab" aria-selected="false" id="siswa-tab-portal"
-                                class="tab">Link Portal Ortu</button>
+                                class="tab hidden">Link Portal Ortu</button>
                         </div>
                         <div id="w-status" role="status" aria-live="polite"
                             class="mb-2 text-sm font-bold min-h-[1.25rem]"></div>
@@ -1777,7 +1777,7 @@
                             <div class="filter-bar">
                                 <div class="section-head" style="padding-bottom:.6rem;margin-bottom:.8rem">
                                     <h4 class="text-subhead">Kesiapan Rapor &amp; Audit Log</h4><span
-                                        class="hint">Verifikasi template, wali kelas, NISN, dan riwayat aktivitas</span>
+                                        class="hint">Verifikasi kesiapan kelas, wali kelas, NISN, dan riwayat aktivitas</span>
                                 </div>
                                 <div class="flex flex-wrap gap-3">
                                     <button type="button" data-action="loadSystemReadiness" class="btn-secondary"><i
@@ -2127,10 +2127,10 @@
                                             class="field-label">Penamaan Skala Kokurikuler</label>
                                         <select id="set-skala-kokurikuler" class="input-field"
                                             title="Hanya label yang berubah — nilai yang sudah tersimpan tetap terbaca pada tahap yang sama">
-                                            <option value="KEMENDIKDASMEN">Kemendikdasmen 2025: Mulai Berkembang ·
-                                                Berkembang · Cakap · Mahir</option>
                                             <option value="PREDIKAT">Predikat: Belum Berkembang · Mulai Berkembang ·
                                                 Berkembang Sesuai Harapan · Sudah Berkembang</option>
+                                            <option value="KEMENDIKDASMEN">Kemendikdasmen 2025: Mulai Berkembang ·
+                                                Berkembang · Cakap · Mahir</option>
                                         </select>
                                     </div>
                                 </div>

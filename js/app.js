@@ -23,6 +23,8 @@
   let WORKBENCH_CACHE = null;
   let WORKBENCH_KIND = 'all';
   let WORKBENCH_SHOW_DONE = false;
+  let CAPAIAN_SHOW_DONE = false;
+  let STATUS_SHOW_DONE_ALL = false;
   let WALI_ALERT_OPEN = false;
   let ADMIN_CACHE = null;
   let SISWA_CACHE = [];
@@ -1112,7 +1114,9 @@
       draftPaintIndicator(k);
     });
     if (typeof window !== 'undefined') window.__PLOT_MAPEL = null;
-    ['#dash-wali-alert', '#induk-result', '#r-preview', '#ar-preview', '#n-draft-banner', '#pr-preview', '#ak-temp-result', '#ak-new-result'].forEach(sel => $(sel)?.classList.add('hidden'));
+    CAPAIAN_SHOW_DONE = false;
+    STATUS_SHOW_DONE_ALL = false;
+    ['#dash-wali-alert', '#induk-result', '#r-preview', '#ar-preview', '#n-draft-banner', '#pr-preview', '#ak-temp-result', '#ak-new-result', '#s-done-toolbar', '#c-done-bar'].forEach(sel => $(sel)?.classList.add('hidden'));
     ['#n-table-area', '#a-table', '#cw-table', '#e-table', '#th-table', '#k-act-list', '#k-table', '#sum-area', '#m-table-head', '#m-table-body', '#s-area', '#prtl-adm-body', '#prtl-wali-body'].forEach(sel => {
       const el = $(sel);
       if (el) { el.replaceChildren(); if (el.dataset) delete el.dataset.loaded; }
@@ -1571,9 +1575,9 @@
       login: handleLogin, logout: handleLogout, toggleSidebar, toggleDesktopSidebar, syncAppData, toggleTheme,
       switchNilaiViewManual: () => switchNilaiView('m'), switchNilaiViewUpload: () => switchNilaiView('u'),
       openMaintenanceAdminLogin, openMaintenanceSettings, cancelRolePicker, pickLoginRole,
-      saveCapaian, resetCapaianForm, editCapaianRow, clearCapaianRow, autoFixCapaian, autoFixCapaianSas, copyStsToSas,
+      saveCapaian, resetCapaianForm, editCapaianRow, clearCapaianRow, autoFixCapaian, autoFixCapaianSas, copyStsToSas, toggleCapaianDone,
       saveNilaiManual, applyUhLocks, bulkUnlockUhMapel, bulkUnlockUhAll, uploadNilai, downloadGradeTemplate, restoreGradeDraft, discardGradeDraft,
-      saveAbsen, saveCatatanWali, saveEkstra, copyEkstraStsToSas, addEkstraEntry, removeEkstraEntry, loadStatus, toggleWaliAlert,
+      saveAbsen, saveCatatanWali, saveEkstra, copyEkstraStsToSas, addEkstraEntry, removeEkstraEntry, loadStatus, toggleAllStatusDone, toggleWaliAlert,
       downloadTahfidzTemplate, uploadTahfidzExcel, saveTahfidz,
       resetKokurikulerForm, saveKokurikulerKegiatan, selectKokurikulerAct, editKokurikulerAct, deleteKokurikulerAct,
       applyKokurikulerPreset, selectAllKokClasses, clearKokClasses,
@@ -3702,7 +3706,10 @@
       const kActive = isSas ? kSas : kSts;
       const hasIssueActive = Boolean(kActive && !kActive.ok);
       if (hasIssueActive) issueRows++;
-      return { item, stsText, sasText, activeText, hasSts, hasSas, hasActive, kActive, hasIssueActive };
+      const isDoneOk = isSas
+        ? (hasActive && !hasIssueActive)
+        : (item.source === 'period' && hasActive && !hasIssueActive);
+      return { item, stsText, sasText, activeText, hasSts, hasSas, hasActive, kActive, hasIssueActive, isDoneOk };
     });
     const sum = $('#c-summary');
     if (sum) {
@@ -3715,7 +3722,7 @@
     }
     const filterMode = $('#c-filter')?.value || '';
     const q = ($('#c-search')?.value || '').trim().toLowerCase();
-    const shown = analyzed.filter(({ item, activeText, hasSts, hasSas, hasActive, hasIssueActive }) => {
+    const matched = analyzed.filter(({ item, activeText, hasSts, hasSas, hasActive, hasIssueActive }) => {
       if (filterMode === 'incomplete' && hasSts && hasSas) return false;
       if (filterMode === 'kaidah' && !hasIssueActive) return false;
       if (filterMode === 'empty' && hasActive) return false;
@@ -3724,8 +3731,27 @@
       return item.kelas.toLowerCase().includes(q) || item.nama.toLowerCase().includes(q) ||
         item.kode.toLowerCase().includes(q) || activeText.toLowerCase().includes(q);
     });
-    if (!shown.length) {
+    const canMinimizeDone = !filterMode && !q;
+    const doneMatched = canMinimizeDone ? matched.filter(x => x.isDoneOk) : [];
+    const pendingMatched = canMinimizeDone ? matched.filter(x => !x.isDoneOk) : matched;
+    const shown = (canMinimizeDone && !CAPAIAN_SHOW_DONE) ? pendingMatched : pendingMatched.concat(doneMatched);
+
+    const doneBar = $('#c-done-bar'), doneBtn = $('#btn-c-toggle-done'), doneLbl = $('#c-done-label');
+    if (doneBar && doneBtn && doneLbl) {
+      const showBar = canMinimizeDone && doneMatched.length > 0;
+      doneBar.classList.toggle('hidden', !showBar);
+      if (showBar) {
+        doneBtn.setAttribute('aria-expanded', String(CAPAIAN_SHOW_DONE));
+        doneLbl.textContent = (CAPAIAN_SHOW_DONE ? 'Sembunyikan Selesai & Kaidah OK (' : 'Lihat Selesai & Kaidah OK (') + doneMatched.length + ')';
+      }
+    }
+
+    if (!matched.length) {
       body.innerHTML = '<tr><td colspan="5" class="empty-state">' + (list.length ? 'Tidak ada data capaian yang sesuai filter/pencarian.' : 'Belum ada penugasan mata pelajaran.') + '</td></tr>';
+      return;
+    }
+    if (!shown.length && doneMatched.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty-state" style="color:var(--mint-ink)"><i class="fas fa-check-circle mr-1" style="color:var(--mint)" aria-hidden="true"></i> Semua ' + doneMatched.length + ' deskripsi capaian pada tab ini sudah lengkap dan sesuai kaidah. Klik <b>Lihat Selesai &amp; Kaidah OK</b> di bawah jika ingin meninjau ulang.</td></tr>';
       return;
     }
     let html = '';
@@ -3771,6 +3797,10 @@
         + '</td></tr>';
     });
     body.innerHTML = html;
+  }
+  function toggleCapaianDone() {
+    CAPAIAN_SHOW_DONE = !CAPAIAN_SHOW_DONE;
+    renderCapaianTable();
   }
   async function loadCapaian(opts) {
     const seq = ++capaianSeq;
@@ -6305,6 +6335,84 @@
     scheduleTabSync();
   }
 
+  function createCollapsibleDoneSection(doneCount, labels, buildRowFn, doneItems, startExpanded, onToggle) {
+    const wrap = document.createElement('div');
+    wrap.className = 'status-done-wrap';
+    let expanded = !!startExpanded;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wb-done-toggle status-done-toggle';
+    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-chevron-right';
+    icon.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('span');
+    dot.className = 'wb-dot wb-dot--done';
+    dot.setAttribute('aria-hidden', 'true');
+    const txt = document.createElement('span');
+    txt.textContent = (expanded ? labels.hide : labels.show) + ' (' + doneCount + ')';
+    btn.append(icon, dot, txt);
+
+    const listEl = document.createElement('ul');
+    listEl.className = 'status-done-list' + (expanded ? '' : ' hidden');
+    doneItems.forEach(item => listEl.appendChild(buildRowFn(item)));
+
+    const setState = (next) => {
+      expanded = !!next;
+      btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      listEl.classList.toggle('hidden', !expanded);
+      txt.textContent = (expanded ? labels.hide : labels.show) + ' (' + doneCount + ')';
+    };
+    btn._setDoneExpanded = setState;
+    btn.onclick = () => {
+      setState(!expanded);
+      if (typeof onToggle === 'function') onToggle(expanded);
+    };
+    wrap.append(btn, listEl);
+    return wrap;
+  }
+  function updateStatusDoneAllToolbar(totalDone) {
+    const bar = $('#s-done-toolbar'), btn = $('#btn-s-toggle-all'), lbl = $('#s-done-all-label');
+    if (!bar || !btn || !lbl) return;
+    if (!totalDone) {
+      bar.classList.add('hidden');
+      STATUS_SHOW_DONE_ALL = false;
+      return;
+    }
+    const btns = $$('#s-area .status-done-toggle');
+    const allOpen = btns.length > 0 && btns.every(b => b.getAttribute('aria-expanded') === 'true');
+    STATUS_SHOW_DONE_ALL = allOpen;
+    bar.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', allOpen ? 'true' : 'false');
+    lbl.textContent = (allOpen ? 'Minimize Semua Lengkap (' : 'Lihat Semua Lengkap (') + totalDone + ')';
+  }
+  function toggleAllStatusDone() {
+    const btns = $$('#s-area .status-done-toggle');
+    if (!btns.length) return;
+    const next = !btns.every(b => b.getAttribute('aria-expanded') === 'true');
+    btns.forEach(b => { if (typeof b._setDoneExpanded === 'function') b._setDoneExpanded(next); });
+    const totalDone = btns.reduce((acc, b) => acc + (b.nextElementSibling ? b.nextElementSibling.children.length : 0), 0);
+    updateStatusDoneAllToolbar(totalDone);
+  }
+  function buildStatusRowElement(item, activePhase) {
+    const li = document.createElement('li'); li.className = 'status-row';
+    const name = document.createElement('span'); name.className = 'name'; name.textContent = item.mapel;
+    const right = document.createElement('div'); right.style.cssText = 'display:flex;align-items:center;gap:.45rem';
+    const badge = document.createElement('span');
+    // 3-kondisi (Tahap 10): Sebagian = sebagian siswa sudah terisi → kuning.
+    badge.className = 'badge ' + (item.status === 'Lengkap' ? 'badge-ok' : item.status === 'Sebagian' ? 'badge-warn' : 'badge-neutral');
+    badge.textContent = item.status;
+    const detail = document.createElement('span');
+    detail.className = 'mono text-meta';
+    const itemPhase = item.fase || activePhase;
+    detail.textContent = (itemPhase === 'sas' ? 'SAS ' : 'STS ') + (item.terisi ?? 0) + '/' + (item.total ?? 0);
+    if (item.stsTerisi !== undefined && item.sasTerisi !== undefined) {
+      detail.title = 'STS: ' + item.stsTerisi + '/' + (item.total ?? 0) + ' · SAS: ' + item.sasTerisi + '/' + (item.total ?? 0);
+    }
+    right.appendChild(badge); right.appendChild(detail);
+    li.appendChild(name); li.appendChild(right);
+    return li;
+  }
   // ------------------------------------------------------------ Status
   async function loadStatus(button) {
     const semester=$('#s-sem').value,tahunAjaran=$('#s-thn').value;
@@ -6319,45 +6427,55 @@
         const ra=workbenchClassRank(a), rb=workbenchClassRank(b);
         return ra!==rb ? ra-rb : String(a).localeCompare(String(b),'id',{numeric:true,sensitivity:'base'});
       });
-      if(!classes.length) { area.textContent='Belum ada data status untuk periode ini.'; return; }
+      if(!classes.length) {
+        updateStatusDoneAllToolbar(0);
+        area.textContent='Belum ada data status untuk periode ini.';
+        return;
+      }
       const aktif = (DATA.periode || {}).aktif;
       const isCurrentPer = !!(aktif && String(aktif.semester) === String(semester) && String(aktif.tahunAjaran) === String(tahunAjaran));
       const firstRow = classes.map(k => (data[k] || [])[0]).find(Boolean);
       const activePhase = (firstRow && firstRow.fase) || (isCurrentPer ? ((DATA.faseAktif && DATA.faseAktif.phase) || 'sts') : 'sas');
       const hintEl = $('#s-hint');
       if (hintEl) hintEl.textContent = 'Kelengkapan nilai ' + (activePhase === 'sas' ? 'SAS (Akhir Semester)' : 'STS (Tengah Semester)') + ' per kelas';
+      let totalDoneAcrossClasses = 0;
       classes.forEach((k, idx)=>{
         const card=document.createElement('div');card.className='status-card';
         card.style.animationDelay = (idx * 40) + 'ms';
         const title=document.createElement('div');title.className='status-card-head';
         const label=document.createElement('span');label.textContent='Kelas '+k;title.appendChild(label);
         const items=(data[k]||[]);
-        const total=items.length, lengkap=items.filter(x=>x.status==='Lengkap').length;
+        const completed = items.filter(x => x.status === 'Lengkap');
+        const incomplete = items.filter(x => x.status !== 'Lengkap');
+        const total=items.length, lengkap=completed.length;
+        totalDoneAcrossClasses += lengkap;
         const pct=document.createElement('span');pct.className='badge '+(lengkap===total&&total?'badge-ok':lengkap?'badge-warn':'badge-bad');
         pct.textContent=lengkap+'/'+total;title.appendChild(pct);
         card.appendChild(title);
-        const ul=document.createElement('ul');
-        items.forEach(item=>{
-          const li=document.createElement('li');li.className='status-row';
-          const name=document.createElement('span');name.className='name';name.textContent=item.mapel;
-          const right=document.createElement('div');right.style.cssText='display:flex;align-items:center;gap:.45rem';
-          const badge=document.createElement('span');
-          // 3-kondisi (Tahap 10): Sebagian = sebagian siswa sudah terisi → kuning.
-          badge.className='badge '+(item.status==='Lengkap'?'badge-ok':item.status==='Sebagian'?'badge-warn':'badge-neutral');
-          badge.textContent=item.status;
-          const detail=document.createElement('span');
-          detail.className='mono text-meta';
-          const itemPhase = item.fase || activePhase;
-          detail.textContent = (itemPhase === 'sas' ? 'SAS ' : 'STS ') + (item.terisi??0)+'/'+(item.total??0);
-          if (item.stsTerisi !== undefined && item.sasTerisi !== undefined) {
-            detail.title = 'STS: ' + item.stsTerisi + '/' + (item.total ?? 0) + ' · SAS: ' + item.sasTerisi + '/' + (item.total ?? 0);
-          }
-          right.appendChild(badge);right.appendChild(detail);
-          li.appendChild(name);li.appendChild(right);ul.appendChild(li);
-        });
-        card.appendChild(ul);area.appendChild(card);
+        if (incomplete.length) {
+          const ul=document.createElement('ul');
+          incomplete.forEach(item => ul.appendChild(buildStatusRowElement(item, activePhase)));
+          card.appendChild(ul);
+        } else if (completed.length) {
+          const allOk = document.createElement('div');
+          allOk.className = 'status-all-done';
+          allOk.innerHTML = '<i class="fas fa-check-circle" aria-hidden="true"></i><span>Semua mata pelajaran di kelas ini sudah lengkap</span>';
+          card.appendChild(allOk);
+        }
+        if (completed.length) {
+          card.appendChild(createCollapsibleDoneSection(
+            completed.length,
+            { show: 'Lihat Lengkap', hide: 'Sembunyikan Lengkap' },
+            item => buildStatusRowElement(item, activePhase),
+            completed,
+            STATUS_SHOW_DONE_ALL,
+            () => updateStatusDoneAllToolbar(totalDoneAcrossClasses)
+          ));
+        }
+        area.appendChild(card);
       });
-    } catch(e) { $('#s-area').textContent=e.message; }
+      updateStatusDoneAllToolbar(totalDoneAcrossClasses);
+    } catch(e) { updateStatusDoneAllToolbar(0); $('#s-area').textContent=e.message; }
     finally { setBusy(button||$('[data-action="loadStatus"]'),false); }
   }
 
@@ -8994,33 +9112,53 @@
   }
 
   // ------------------------------------------------ Waka: rekap progres
+  function buildProgressGroupRow(it, labelKey, subKey) {
+    const li = document.createElement('li'); li.className = 'status-row';
+    const left = document.createElement('div');
+    const name = document.createElement('span'); name.className = 'name'; name.textContent = it[labelKey];
+    left.appendChild(name);
+    if (subKey && it[subKey]) {
+      const sub = document.createElement('div'); sub.className = 'text-meta';
+      sub.textContent = Array.isArray(it[subKey]) ? it[subKey].join(', ') : String(it[subKey]) + (it.kelas ? ' · ' + it.kelas : '');
+      left.appendChild(sub);
+    }
+    const right = document.createElement('div'); right.style.cssText = 'display:flex;align-items:center;gap:.5rem';
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (it.persen === 100 ? 'badge-ok' : it.persen >= 70 ? 'badge-warn' : 'badge-bad');
+    badge.textContent = it.persen + '%';
+    const detail = document.createElement('span'); detail.className = 'mono text-meta';
+    detail.textContent = it.terisi + '/' + it.total;
+    right.append(badge, detail);
+    li.append(left, right);
+    return li;
+  }
   function progressGroup(title, items, labelKey, subKey) {
     const card = document.createElement('div'); card.className = 'status-card';
     const head = document.createElement('div'); head.className = 'status-card-head';
     const t = document.createElement('span'); t.textContent = title;
     const cnt = document.createElement('span'); cnt.className = 'notion-col-count'; cnt.textContent = items.length + ' entri';
     head.appendChild(t); head.appendChild(cnt); card.appendChild(head);
-    const ul = document.createElement('ul');
-    items.forEach(it => {
-      const li = document.createElement('li'); li.className = 'status-row';
-      const left = document.createElement('div');
-      const name = document.createElement('span'); name.className = 'name'; name.textContent = it[labelKey];
-      left.appendChild(name);
-      if (subKey && it[subKey]) {
-        const sub = document.createElement('div'); sub.className = 'text-meta';
-        sub.textContent = Array.isArray(it[subKey]) ? it[subKey].join(', ') : String(it[subKey]) + (it.kelas ? ' · ' + it.kelas : '');
-        left.appendChild(sub);
-      }
-      const right = document.createElement('div'); right.style.cssText = 'display:flex;align-items:center;gap:.5rem';
-      const badge = document.createElement('span');
-      badge.className = 'badge ' + (it.persen === 100 ? 'badge-ok' : it.persen >= 70 ? 'badge-warn' : 'badge-bad');
-      badge.textContent = it.persen + '%';
-      const detail = document.createElement('span'); detail.className = 'mono text-meta';
-      detail.textContent = it.terisi + '/' + it.total;
-      right.append(badge, detail);
-      li.append(left, right); ul.appendChild(li);
-    });
-    card.appendChild(ul);
+    const done = items.filter(it => Number(it.persen) >= 100);
+    const pending = items.filter(it => Number(it.persen) < 100);
+    if (pending.length) {
+      const ul = document.createElement('ul');
+      pending.forEach(it => ul.appendChild(buildProgressGroupRow(it, labelKey, subKey)));
+      card.appendChild(ul);
+    } else if (done.length) {
+      const allOk = document.createElement('div');
+      allOk.className = 'status-all-done';
+      allOk.innerHTML = '<i class="fas fa-check-circle" aria-hidden="true"></i><span>Semua entri pada kelompok ini sudah 100%</span>';
+      card.appendChild(allOk);
+    }
+    if (done.length) {
+      card.appendChild(createCollapsibleDoneSection(
+        done.length,
+        { show: 'Lihat Selesai 100%', hide: 'Sembunyikan Selesai 100%' },
+        it => buildProgressGroupRow(it, labelKey, subKey),
+        done,
+        false
+      ));
+    }
     return card;
   }
   /** Grup mapel: SATU baris agregat per mapel + rincian per kelas yang SELALU

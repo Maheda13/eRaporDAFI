@@ -6771,12 +6771,20 @@
         + '<div class="r-sampel-ttd-sign"><span class="r-sampel-ttd-name r-sig-name">' + esc(waliNameTxt) + '</span><span class="r-sig-dot">. . . . . . . . . . . . . . . . . . . . .</span></div></div>'
         + '</footer>';
 
+    const eksBlockHtml = eksHtml ? '<div class="r-sampel-keep">' + eksHtml + '</div>' : '';
+    const keepRow = block => block ? ('<tr class="r-sampel-keep-row"><td style="border:0;padding:0">' + block + '</td></tr>') : '';
+    const signBlockHtml = '<div class="r-sampel-sign-wrap">' + tanggapanHtml + sigBlock + '</div>';
+
     return '<article class="r-print-sheet">'
       + '<div class="r-sampel-title">' + esc(docHeading) + '</div>'
-      + '<table class="r-sampel-doc">' + repeatHeader + '<tbody><tr><td style="border:0;padding:0">'
-      + nilaiHtml + kokHtml + eksHtml + absSplitHtml + kepHtml
-      + '<div class="r-sampel-sign-wrap">' + tanggapanHtml + sigBlock + '</div>'
-      + '</td></tr></tbody></table></article>';
+      + '<table class="r-sampel-doc">' + repeatHeader + '<tbody>'
+      + '<tr><td style="border:0;padding:0">' + nilaiHtml + '</td></tr>'
+      + keepRow(kokHtml)
+      + keepRow(eksBlockHtml)
+      + keepRow(absSplitHtml)
+      + keepRow(kepHtml)
+      + keepRow(signBlockHtml)
+      + '</tbody></table></article>';
   }
   function openHtmlPrintModal(items, { title, sub, withSignature, renderer }) {
     const root = $('#html-print-root'), sheets = $('#html-print-sheets'), ttd = $('#html-print-ttd');

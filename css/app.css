@@ -1081,6 +1081,31 @@ textarea.input-field { height: auto; min-height: 6.5rem; padding: .75rem .9rem; 
 }
 .wb-done-toggle:hover { background: var(--surface-2); color: var(--ink); }
 .wb-done-list { margin-top: .42rem; }
+.status-done-wrap {
+  padding: .5rem .85rem .65rem;
+  border-top: 1px dashed var(--border);
+  background: var(--surface-2);
+}
+.status-done-list {
+  list-style: none;
+  margin: .42rem 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  animation: softReveal 0.18s var(--ease-silky) both;
+}
+.status-all-done {
+  padding: .75rem 1.05rem;
+  font-size: .82rem;
+  font-weight: 500;
+  color: var(--mint-ink);
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+.status-all-done i { color: var(--mint); }
 .wb-all-done, .wb-empty {
   padding: .85rem 1rem; border: 1px dashed var(--border-strong); border-radius: 10px;
   text-align: center; font-size: .84rem; color: var(--ink-2); background: var(--surface-2);

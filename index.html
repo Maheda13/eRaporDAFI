@@ -511,7 +511,7 @@
                             </div>
                         </div>
 
-                        <div id="c-table-area" class="table-wrap mb-5">
+                        <div id="c-table-area" class="table-wrap mb-3">
                             <table class="data-table">
                                 <thead>
                                     <tr>
@@ -528,6 +528,15 @@
                                     </tr>
                                 </tbody>
                             </table>
+                        </div>
+                        <div id="c-done-bar" class="hidden flex flex-wrap items-center justify-between gap-2 mb-5">
+                            <button type="button" id="btn-c-toggle-done" data-action="toggleCapaianDone"
+                                class="wb-done-toggle" aria-expanded="false">
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                                <span class="wb-dot wb-dot--done" aria-hidden="true"></span>
+                                <span id="c-done-label">Lihat Selesai &amp; Kaidah OK (0)</span>
+                            </button>
+                            <span class="hint">Mapel yang sudah sesuai kaidah disembunyikan agar fokus pada yang perlu dilengkapi.</span>
                         </div>
 
                         <!-- Area Input Terpisah: Form Editor sesuai tab STS / SAS -->
@@ -1150,6 +1159,15 @@
                             </div>
                             <button type="button" data-action="loadStatus" class="btn-primary w-full sm:w-auto"><i
                                     class="fas fa-search mr-2" aria-hidden="true"></i> Tampilkan Laporan</button>
+                        </div>
+                        <div id="s-done-toolbar" class="hidden flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <button type="button" id="btn-s-toggle-all" data-action="toggleAllStatusDone"
+                                class="wb-done-toggle" aria-expanded="false">
+                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                                <span class="wb-dot wb-dot--done" aria-hidden="true"></span>
+                                <span id="s-done-all-label">Lihat Semua Lengkap (0)</span>
+                            </button>
+                            <span class="hint">Mapel berstatus <b>Lengkap</b> disembunyikan lebih dulu agar fokus pada yang belum selesai.</span>
                         </div>
                         <div id="s-area" class="grid grid-cols-1 lg:grid-cols-2 gap-x-5" role="status"
                             aria-live="polite"></div>

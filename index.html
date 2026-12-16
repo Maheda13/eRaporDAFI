@@ -1439,6 +1439,8 @@
                         <div class="tabs" role="tablist" aria-label="Kategori pemantauan">
                             <button type="button" role="tab" aria-selected="true" id="mon-tab-leger" class="tab">Leger
                                 &amp; Kesiapan</button>
+                            <button type="button" role="tab" aria-selected="false" id="mon-tab-avg" class="tab">Rata-rata
+                                Kelas</button>
                             <button type="button" role="tab" aria-selected="false" id="mon-tab-capaian"
                                 class="tab">Progres Capaian (STS/SAS)</button>
                             <button type="button" role="tab" aria-selected="false" id="mon-tab-kaidah" class="tab">Audit
@@ -1468,10 +1470,39 @@
                                 </div>
                             </div>
                             <div id="mon-readiness-area" class="hidden mb-6"></div>
+                            <div id="m-kpi-strip" class="kpi-strip hidden mb-4" aria-live="polite"></div>
                             <div class="table-wrap" style="max-height:70vh">
                                 <table class="data-table">
                                     <thead id="m-table-head"></thead>
                                     <tbody id="m-table-body"></tbody>
+                                    <tfoot id="m-table-foot"></tfoot>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="view-mon-avg" class="hidden">
+                            <div class="filter-bar">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div><label for="ma-sem" class="field-label">Semester</label><select id="ma-sem"
+                                            class="input-field"></select></div>
+                                    <div><label for="ma-thn" class="field-label">Tahun Ajaran</label><select
+                                            id="ma-thn" class="input-field"></select></div>
+                                </div>
+                                <div class="flex flex-wrap gap-3 mt-4">
+                                    <button type="button" data-action="loadClassAverages"
+                                        class="btn-primary w-full sm:w-auto"><i class="fas fa-chart-bar mr-2"
+                                            aria-hidden="true"></i> Muat Rata-rata Semua Kelas</button>
+                                    <button type="button" data-action="exportClassAveragesExcel"
+                                        class="btn-secondary w-full sm:w-auto"><i class="fas fa-file-excel mr-2"
+                                            aria-hidden="true"></i> Unduh Rekap Excel</button>
+                                </div>
+                            </div>
+                            <div id="ma-kpi-strip" class="kpi-strip hidden mb-4" aria-live="polite"></div>
+                            <div class="table-wrap" style="max-height:70vh">
+                                <table class="data-table">
+                                    <thead id="ma-table-head"></thead>
+                                    <tbody id="ma-table-body"></tbody>
+                                    <tfoot id="ma-table-foot"></tfoot>
                                 </table>
                             </div>
                         </div>

@@ -16,6 +16,7 @@
   let CURRENT_RAPOR_DATA = null;
   let CURRENT_ARCHIVE_RAPOR_DATA = null;
   let CURRENT_MONITOR_DATA = null;
+  let CURRENT_CLASS_AVG_DATA = null;
   let CURRENT_PROGRESS_DATA = null;
   let CURRENT_ARCHIVE_DATA = null;
   let CAPAIAN_CACHE = [];
@@ -49,6 +50,7 @@
   let archiveSeq = 0;      // guard muat arsip & rapor arsip
   let indukSeq = 0;        // guard muat buku induk
   let monitorSeq = 0;      // guard muat monitoring leger
+  let classAvgSeq = 0;     // guard muat rata-rata semua kelas
   let capaianTrackSeq = 0; // guard muat pelacakan capaian & kaidah
   let raporPreviewSeq = 0; // guard muat preview rapor aktif
   let pendingWorkbenchMode = null; // mode STS/SAS yang dipilih dari kartu tugas dashboard
@@ -228,7 +230,7 @@
     'abs-tab-sia': 'view-abs-sia', 'abs-tab-catatan': 'view-abs-catatan',
     'kok-tab-kegiatan': 'view-kok-kegiatan', 'kok-tab-nilai': 'view-kok-nilai', 'kok-tab-narasi': 'view-kok-narasi',
     'rapor-tab-active': 'p-cetak', 'rapor-tab-archive': 'p-arsip', 'rapor-tab-portal': 'p-portal-mgr',
-    'mon-tab-leger': 'view-mon-leger', 'mon-tab-capaian': 'view-mon-capaian', 'mon-tab-kaidah': 'view-mon-kaidah',
+    'mon-tab-leger': 'view-mon-leger', 'mon-tab-avg': 'view-mon-avg', 'mon-tab-capaian': 'view-mon-capaian', 'mon-tab-kaidah': 'view-mon-kaidah',
     'siswa-tab-list': 'view-siswa-list', 'siswa-tab-form': 'view-siswa-form',
     'siswa-tab-promo': 'view-siswa-promo', 'siswa-tab-portal': 'view-siswa-portal',
     'akun-tab-list': 'view-akun-list', 'akun-tab-edit': 'view-akun-edit',
@@ -973,7 +975,7 @@
       if (year) { setOptions(year, [...new Set(free.map(x => x[1]))]); if (aktif) year.value = aktif.tahunAjaran; }
     };
     ['n','a','e','k','r','c','th'].forEach(setLocked);   // input → terkunci periode aktif
-    ['s','m','sum'].forEach(setFree);           // baca → bebas pilih
+    ['s','m','ma','sum'].forEach(setFree);      // baca → bebas pilih
     // Kartu pengatur Operator/Admin: SELALU sertakan seluruh opsi PERIOD_OPTIONS + tersedia
     // agar Operator tetap bisa berpindah ke semester/tahun ajaran berikutnya.
     if ($('#ap-sem') && $('#ap-thn')) {
@@ -1102,7 +1104,9 @@
     gradeDirty = false;
     pendingSave = false;
     navSeq++; capaianSeq++; kokurikulerSeq++; workbenchSeq++; nilaiSeq++;
-    absenSeq++; ekstraSeq++; tahfidzSeq++; siswaListSeq++; archiveSeq++; indukSeq++; monitorSeq++; capaianTrackSeq++; raporPreviewSeq++;
+    CURRENT_MONITOR_DATA = null;
+    CURRENT_CLASS_AVG_DATA = null;
+    absenSeq++; ekstraSeq++; tahfidzSeq++; siswaListSeq++; archiveSeq++; indukSeq++; monitorSeq++; classAvgSeq++; capaianTrackSeq++; raporPreviewSeq++;
     Object.keys(draftSaveTimers).forEach(k => { clearTimeout(draftSaveTimers[k]); delete draftSaveTimers[k]; });
     Object.keys(draftDirty).forEach(k => { draftDirty[k] = false; });
     Object.keys(draftBaseline_).forEach(k => { delete draftBaseline_[k]; });
@@ -1116,8 +1120,8 @@
     if (typeof window !== 'undefined') window.__PLOT_MAPEL = null;
     CAPAIAN_SHOW_DONE = false;
     STATUS_SHOW_DONE_ALL = false;
-    ['#dash-wali-alert', '#induk-result', '#r-preview', '#ar-preview', '#n-draft-banner', '#pr-preview', '#ak-temp-result', '#ak-new-result', '#s-done-toolbar', '#c-done-bar'].forEach(sel => $(sel)?.classList.add('hidden'));
-    ['#n-table-area', '#a-table', '#cw-table', '#e-table', '#th-table', '#k-act-list', '#k-table', '#sum-area', '#m-table-head', '#m-table-body', '#s-area', '#prtl-adm-body', '#prtl-wali-body'].forEach(sel => {
+    ['#dash-wali-alert', '#induk-result', '#r-preview', '#ar-preview', '#n-draft-banner', '#pr-preview', '#ak-temp-result', '#ak-new-result', '#s-done-toolbar', '#c-done-bar', '#m-kpi-strip', '#ma-kpi-strip'].forEach(sel => $(sel)?.classList.add('hidden'));
+    ['#n-table-area', '#a-table', '#cw-table', '#e-table', '#th-table', '#k-act-list', '#k-table', '#sum-area', '#m-table-head', '#m-table-body', '#m-table-foot', '#ma-table-head', '#ma-table-body', '#ma-table-foot', '#s-area', '#prtl-adm-body', '#prtl-wali-body'].forEach(sel => {
       const el = $(sel);
       if (el) { el.replaceChildren(); if (el.dataset) delete el.dataset.loaded; }
     });
@@ -1353,10 +1357,17 @@
       if ((id === 'm-kelas' || id === 'm-sem' || id === 'm-thn') && userGesture) {
         monitorSeq++;
         CURRENT_MONITOR_DATA = null;
+        $('#m-kpi-strip')?.classList.add('hidden');
         if ($('#m-table-head')) $('#m-table-head').replaceChildren();
+        if ($('#m-table-foot')) $('#m-table-foot').replaceChildren();
         if ($('#m-table-body')) {
           $('#m-table-body').innerHTML = '<tr><td class="empty-state">Filter berubah — klik Tampilkan Leger untuk memuat data.</td></tr>';
         }
+      }
+      if ((id === 'ma-sem' || id === 'ma-thn') && userGesture) {
+        classAvgSeq++;
+        CURRENT_CLASS_AVG_DATA = null;
+        if (activeMonTab === 'avg' && $('#ma-sem')?.value && $('#ma-thn')?.value) loadClassAverages();
       }
       if (id === 'ar-kelas' && userGesture) {
         archiveSeq++;
@@ -1522,8 +1533,8 @@
       if (nilaiDocTab) switchNilaiDocTab(nilaiDocTab.id === 'nilai-doc-sas' ? 'sas' : 'sts');
       const kokTab = e.target.closest('#kok-tab-kegiatan, #kok-tab-nilai, #kok-tab-rekap, #kok-tab-narasi');
       if (kokTab) switchKokTab(kokTab.id === 'kok-tab-nilai' ? 'nilai' : kokTab.id === 'kok-tab-rekap' ? 'rekap' : kokTab.id === 'kok-tab-narasi' ? 'narasi' : 'kegiatan');
-      const monTab = e.target.closest('#mon-tab-leger, #mon-tab-capaian, #mon-tab-kaidah');
-      if (monTab) switchMonTab(monTab.id === 'mon-tab-capaian' ? 'capaian' : monTab.id === 'mon-tab-kaidah' ? 'kaidah' : 'leger');
+      const monTab = e.target.closest('#mon-tab-leger, #mon-tab-avg, #mon-tab-capaian, #mon-tab-kaidah');
+      if (monTab) switchMonTab(monTab.id === 'mon-tab-avg' ? 'avg' : monTab.id === 'mon-tab-capaian' ? 'capaian' : monTab.id === 'mon-tab-kaidah' ? 'kaidah' : 'leger');
       const siswaTab = e.target.closest('#siswa-tab-list, #siswa-tab-form, #siswa-tab-promo, #siswa-tab-portal');
       if (siswaTab) {
         switchSiswaTab(
@@ -1589,7 +1600,7 @@
       loadAdminPortalLinks, ensureAdminPortalLinks, exportAdminPortalExcel,
       copyPortalLink, copyPortalWa, togglePortalActive, resetPortalToken,
       portalPrintSts, portalPrintSas, savePortalRefleksiForm,
-      changePw, loadMonitoring, exportMonitoringExcel,
+      changePw, loadMonitoring, exportMonitoringExcel, loadClassAverages, exportClassAveragesExcel, openClassLegerFromAvg,
       loadSiswaList, saveSiswa, resetSiswaForm, editSiswa, resetAccountFlag, resetAccountTemp,
       saveUserAccount, createUserAccount, mergeUserAccounts, toggleUserActive, loadAccounts,
       genNewAccountPass, genTempResetPass,
@@ -2565,14 +2576,19 @@
     if (!silent && isNarasi) renderKokurikulerNarasiForm();
   }
   function switchMonTab(tab, silent) {
-    activeMonTab = (tab === 'capaian' || tab === 'kaidah') ? tab : 'leger';
+    activeMonTab = (tab === 'avg' || tab === 'capaian' || tab === 'kaidah') ? tab : 'leger';
     $('#view-mon-leger')?.classList.toggle('hidden', activeMonTab !== 'leger');
+    $('#view-mon-avg')?.classList.toggle('hidden', activeMonTab !== 'avg');
     $('#view-mon-capaian')?.classList.toggle('hidden', activeMonTab !== 'capaian');
     $('#view-mon-kaidah')?.classList.toggle('hidden', activeMonTab !== 'kaidah');
     $('#mon-tab-leger')?.setAttribute('aria-selected', String(activeMonTab === 'leger'));
+    $('#mon-tab-avg')?.setAttribute('aria-selected', String(activeMonTab === 'avg'));
     $('#mon-tab-capaian')?.setAttribute('aria-selected', String(activeMonTab === 'capaian'));
     $('#mon-tab-kaidah')?.setAttribute('aria-selected', String(activeMonTab === 'kaidah'));
     scheduleTabSync();
+    if (!silent && activeMonTab === 'avg' && !CURRENT_CLASS_AVG_DATA && $('#ma-sem')?.value && $('#ma-thn')?.value) {
+      loadClassAverages();
+    }
   }
   async function switchSiswaTab(tab, silent) {
     const validTabs = PORTAL_MENU_HIDDEN ? ['form', 'promo'] : ['form', 'promo', 'portal'];
@@ -8175,6 +8191,65 @@
       if (kSum) kSum.textContent = '';
     }
   }
+  function computeMonitoringSummary(data) {
+    const codes = (data && data.codes) || [];
+    const names = (data && data.names) || {};
+    const siswa = (data && data.siswa) || [];
+    const round2 = v => Math.round(v * 100) / 100;
+    const mapelSums = {}, mapelCounts = {};
+    const stuAvgValues = [];
+    let highestStudent = null;
+    const studentAvgs = siswa.map(s => {
+      let sum = 0, cnt = 0;
+      codes.forEach(c => {
+        const raw = s.nilai ? s.nilai[c] : '';
+        if (raw === '' || raw === null || raw === undefined) return;
+        const num = Number(raw);
+        if (!Number.isFinite(num)) return;
+        sum += num; cnt++;
+        mapelSums[c] = (mapelSums[c] || 0) + num;
+        mapelCounts[c] = (mapelCounts[c] || 0) + 1;
+      });
+      if (!cnt) return null;
+      const avg = round2(sum / cnt);
+      stuAvgValues.push(avg);
+      if (!highestStudent || avg > highestStudent.avg) highestStudent = { nama: s.nama || s.nis, avg };
+      return avg;
+    });
+    const mapelAvgs = {};
+    const rankedMapels = [];
+    codes.forEach(c => {
+      if (mapelCounts[c] > 0) {
+        const avg = round2(mapelSums[c] / mapelCounts[c]);
+        mapelAvgs[c] = avg;
+        rankedMapels.push({ kode: c, nama: names[c] || c, avg });
+      }
+    });
+    rankedMapels.sort((a, b) => b.avg - a.avg);
+    const classAvg = stuAvgValues.length ? round2(stuAvgValues.reduce((a, b) => a + b, 0) / stuAvgValues.length) : null;
+    return {
+      studentAvgs,
+      stuAvgValues,
+      mapelAvgs,
+      classAvg,
+      siswaDinilai: stuAvgValues.length,
+      highestStudent,
+      highestMapel: rankedMapels.length ? rankedMapels[0] : null,
+      lowestMapel: rankedMapels.length ? rankedMapels[rankedMapels.length - 1] : null
+    };
+  }
+  function makeKpiChip(label, value, sub, tone) {
+    const chip = document.createElement('div');
+    chip.className = 'kpi-chip' + (tone ? ' ' + tone : '');
+    const lbl = document.createElement('span'); lbl.className = 'kpi-label'; lbl.textContent = label;
+    const val = document.createElement('span'); val.className = 'kpi-value mono'; val.textContent = value;
+    chip.append(lbl, val);
+    if (sub) {
+      const s = document.createElement('span'); s.className = 'text-xs text-gray-500'; s.textContent = sub;
+      chip.appendChild(s);
+    }
+    return chip;
+  }
   async function loadMonitoring(button) {
     const kelas=$('#m-kelas').value,semester=$('#m-sem').value,tahun=$('#m-thn').value;
     if(!kelas||!semester||!tahun) return toast('Pilih kelas, semester, dan tahun.',false);
@@ -8184,12 +8259,38 @@
       const data=await api('getMonitoringData',{kelas,semester,tahun});
       if (seq !== monitorSeq) return;
       CURRENT_MONITOR_DATA = { kelas, semester, tahun, data };
-      const head=$('#m-table-head'),body=$('#m-table-body');
+      const head=$('#m-table-head'),body=$('#m-table-body'),foot=$('#m-table-foot'),kpi=$('#m-kpi-strip');
       head.replaceChildren();body.replaceChildren();
-      if(!data.siswa||!data.siswa.length) { const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=100;td.className='empty-state';td.textContent='Belum ada data untuk kelas/periode ini.';tr.appendChild(td);body.appendChild(tr);return; }
+      if (foot) foot.replaceChildren();
+      if(!data.siswa||!data.siswa.length) {
+        if (kpi) kpi.classList.add('hidden');
+        const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=100;td.className='empty-state';td.textContent='Belum ada data untuk kelas/periode ini.';tr.appendChild(td);body.appendChild(tr);return;
+      }
+      const sum = computeMonitoringSummary(data);
+      if (kpi) {
+        kpi.replaceChildren(
+          makeKpiChip('Rata-rata Kelas ' + kelas, sum.classAvg !== null ? sum.classAvg.toFixed(2) : '-', sum.siswaDinilai + '/' + data.siswa.length + ' siswa dinilai', sum.classAvg !== null && sum.classAvg >= 80 ? 'ok' : 'info'),
+          makeKpiChip('Tertinggi Siswa', sum.highestStudent ? sum.highestStudent.avg.toFixed(2) : '-', sum.highestStudent ? sum.highestStudent.nama : 'Belum ada nilai', 'ok'),
+          makeKpiChip('Mapel Tertinggi', sum.highestMapel ? sum.highestMapel.avg.toFixed(2) : '-', sum.highestMapel ? sum.highestMapel.nama : '-'),
+          makeKpiChip('Mapel Terendah', sum.lowestMapel ? sum.lowestMapel.avg.toFixed(2) : '-', sum.lowestMapel ? sum.lowestMapel.nama : '-', sum.lowestMapel && sum.lowestMapel.avg < 75 ? 'warn' : '')
+        );
+        kpi.classList.remove('hidden');
+      }
+      const codes = data.codes || [];
       const hr=document.createElement('tr');
-      ['Nama Siswa',...(data.codes||[]).map(c=>c), 'S','I','A','Ekstrakurikuler'].forEach((label,i)=>{const th=document.createElement('th');th.className=(i===0?'sticky sticky-end':'')+(i>=1&&i<1+(data.codes||[]).length?' center':'');th.textContent=label;if(i>=1&&i<1+(data.codes||[]).length)th.title=data.names[label]||label;hr.appendChild(th);});head.appendChild(hr);
-      data.siswa.forEach(s=>{const tr=document.createElement('tr');
+      ['Nama Siswa',...codes,'Rata-rata','S','I','A','Ekstrakurikuler'].forEach((label,i)=>{
+        const th=document.createElement('th');
+        const isMapel = i>=1 && i<1+codes.length;
+        const isAvg = i===1+codes.length;
+        th.className=(i===0?'sticky sticky-end':'')+(isMapel||isAvg?' center':'');
+        th.textContent=label;
+        if(isMapel) th.title=data.names[label]||label;
+        if(isAvg) th.title='Rata-rata nilai mapel terisi per siswa';
+        hr.appendChild(th);
+      });
+      head.appendChild(hr);
+      data.siswa.forEach((s, idx)=>{
+        const tr=document.createElement('tr');
         const add=(v,cls)=>{const td=document.createElement('td');td.className=cls||'';td.textContent=v===null||v===undefined?'':String(v);tr.appendChild(td);};
         const nameTd = document.createElement('td');
         nameTd.className = 'sticky sticky-end';
@@ -8198,9 +8299,32 @@
         const nisSp = document.createElement('div'); nisSp.className = 'mono text-xs text-gray-500'; nisSp.textContent = s.nis || '-';
         nameTd.append(nmSp, nisSp);
         tr.appendChild(nameTd);
-        (data.codes||[]).forEach(c=>{const v=s.nilai[c];if(v===''||v===null||v===undefined){const td=document.createElement('td');td.className='center font-bold text-red-400';td.textContent='×';td.setAttribute('aria-label','Belum diisi');tr.appendChild(td);}else add(v,'center');});
+        codes.forEach(c=>{const v=s.nilai[c];if(v===''||v===null||v===undefined){const td=document.createElement('td');td.className='center font-bold text-red-400';td.textContent='×';td.setAttribute('aria-label','Belum diisi');tr.appendChild(td);}else add(v,'center');});
+        const stuAvg = sum.studentAvgs[idx];
+        add(stuAvg !== null ? stuAvg.toFixed(2) : '-', 'center mono font-bold');
         add(s.absen.s,'center');add(s.absen.i,'center');add(s.absen.a,'center');add(s.ekskul,'text-xs');body.appendChild(tr);
       });
+      if (foot) {
+        const fr = document.createElement('tr');
+        fr.style.background = 'var(--surface-2)';
+        const ftLabel = document.createElement('td');
+        ftLabel.className = 'sticky sticky-end font-bold';
+        ftLabel.textContent = 'Rata-rata Kelas';
+        fr.appendChild(ftLabel);
+        codes.forEach(c => {
+          const td = document.createElement('td');
+          td.className = 'center mono font-bold';
+          const v = sum.mapelAvgs[c];
+          td.textContent = v !== undefined ? v.toFixed(2) : '-';
+          fr.appendChild(td);
+        });
+        const ftAll = document.createElement('td');
+        ftAll.className = 'center mono font-extrabold text-[#B91C1C]';
+        ftAll.textContent = sum.classAvg !== null ? sum.classAvg.toFixed(2) : '-';
+        fr.appendChild(ftAll);
+        for (let k = 0; k < 4; k++) fr.appendChild(document.createElement('td'));
+        foot.appendChild(fr);
+      }
     } catch(e) { if (seq === monitorSeq) toast(e.message,false); }
     finally { if (seq === monitorSeq) setBusy(button||$('[data-action="loadMonitoring"]'),false); }
   }
@@ -8210,15 +8334,224 @@
     }
     const { kelas, semester, tahun, data } = CURRENT_MONITOR_DATA;
     const codes = data.codes || [];
-    const header = ['NIS', 'Nama Siswa', ...codes.map(c => (data.names[c] ? c + ' (' + data.names[c] + ')' : c)), 'Sakit', 'Izin', 'Alpha', 'Ekstrakurikuler'];
-    const rows = data.siswa.map(s => [
+    const sum = computeMonitoringSummary(data);
+    const header = ['NIS', 'Nama Siswa', ...codes.map(c => (data.names[c] ? c + ' (' + data.names[c] + ')' : c)), 'Rata-rata', 'Sakit', 'Izin', 'Alpha', 'Ekstrakurikuler'];
+    const rows = data.siswa.map((s, idx) => [
       String(s.nis), s.nama,
       ...codes.map(c => { const v = s.nilai[c]; return (v === '' || v === null || v === undefined) ? '-' : Number(v); }),
+      sum.studentAvgs[idx] !== null ? sum.studentAvgs[idx] : '-',
       s.absen.s, s.absen.i, s.absen.a, s.ekskul
+    ]);
+    rows.push([
+      '', 'Rata-rata Kelas',
+      ...codes.map(c => sum.mapelAvgs[c] !== undefined ? sum.mapelAvgs[c] : '-'),
+      sum.classAvg !== null ? sum.classAvg : '-',
+      '', '', '', ''
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([header, ...rows]), ('Leger ' + kelas).slice(0, 31));
     XLSX.writeFile(wb, 'leger-' + kelas.replace(/\s+/g, '-') + '-' + semester + '-' + tahun.replace('/', '-') + '.xlsx');
+  }
+  async function loadClassAverages(button) {
+    const semester = $('#ma-sem')?.value, tahun = $('#ma-thn')?.value;
+    if (!semester || !tahun) return toast('Pilih semester dan tahun ajaran.', false);
+    const seq = ++classAvgSeq;
+    setBusy(button || $('[data-action="loadClassAverages"]'), true, 'Memuat…');
+    const body = $('#ma-table-body'), head = $('#ma-table-head'), foot = $('#ma-table-foot');
+    if (head) head.replaceChildren();
+    if (foot) foot.replaceChildren();
+    if (body) body.innerHTML = '<tr><td colspan="10">' + buildSkeletonHtml('rows', 5) + '</td></tr>';
+    try {
+      let res;
+      try {
+        res = await api('getClassAverages', { semester, tahun });
+      } catch (err) {
+        if (!err || err.code !== 'UNKNOWN_ACTION') throw err;
+        // Fallback jika backend GAS belum di-deploy ulang: hitung dari getMonitoringData per kelas.
+        const classList = (DATA.kelas || []).slice().sort((a, b) => String(a).localeCompare(String(b), 'id', { numeric: true }));
+        const perClass = await Promise.all(classList.map(k => api('getMonitoringData', { kelas: k, semester, tahun }).then(d => ({ k, d })).catch(() => null)));
+        const round2 = v => Math.round(v * 100) / 100;
+        const unionCodes = new Set();
+        const names = {};
+        const classes = [];
+        const allAvgs = [];
+        perClass.forEach(item => {
+          if (!item || !item.d || !item.d.siswa || !item.d.siswa.length) return;
+          const sum = computeMonitoringSummary(item.d);
+          Object.assign(names, item.d.names || {});
+          (item.d.codes || []).forEach(c => unionCodes.add(c));
+          sum.stuAvgValues.forEach(v => allAvgs.push(v));
+          classes.push({
+            kelas: item.k,
+            jumlahSiswa: item.d.siswa.length,
+            siswaDinilai: sum.siswaDinilai,
+            mapelCount: (item.d.codes || []).length,
+            rataRata: sum.classAvg,
+            tertinggi: sum.stuAvgValues.length ? Math.max.apply(null, sum.stuAvgValues) : null,
+            terendah: sum.stuAvgValues.length ? Math.min.apply(null, sum.stuAvgValues) : null,
+            mapelAverages: sum.mapelAvgs
+          });
+        });
+        const codes = [...unionCodes].sort((a, b) => {
+          const ia = raporMapelOrderIndex(a, names[a] || a);
+          const ib = raporMapelOrderIndex(b, names[b] || b);
+          return ia !== ib ? ia - ib : String(names[a] || a).localeCompare(String(names[b] || b));
+        });
+        res = {
+          semester, tahun,
+          overallAvg: allAvgs.length ? round2(allAvgs.reduce((a, b) => a + b, 0) / allAvgs.length) : null,
+          codes, names, classes
+        };
+      }
+      if (seq !== classAvgSeq) return;
+      CURRENT_CLASS_AVG_DATA = res;
+      renderClassAveragesTable(res);
+    } catch (e) {
+      if (seq !== classAvgSeq) return;
+      if (body) body.innerHTML = '<tr><td colspan="10" class="empty-state bad">' + esc(e.message) + '</td></tr>';
+      toast(e.message, false);
+    } finally {
+      if (seq === classAvgSeq) setBusy(button || $('[data-action="loadClassAverages"]'), false);
+    }
+  }
+  function renderClassAveragesTable(res) {
+    const head = $('#ma-table-head'), body = $('#ma-table-body'), foot = $('#ma-table-foot'), kpi = $('#ma-kpi-strip');
+    if (!head || !body) return;
+    head.replaceChildren(); body.replaceChildren();
+    if (foot) foot.replaceChildren();
+    const classes = (res && res.classes) || [];
+    const codes = (res && res.codes) || [];
+    const names = (res && res.names) || {};
+    if (!classes.length) {
+      if (kpi) kpi.classList.add('hidden');
+      const tr = document.createElement('tr'); const td = document.createElement('td');
+      td.colSpan = 10; td.className = 'empty-state'; td.textContent = 'Belum ada data nilai kelas pada periode ini.';
+      tr.appendChild(td); body.appendChild(tr);
+      return;
+    }
+    const ranked = classes.filter(c => c.rataRata !== null && c.rataRata !== undefined).slice().sort((a, b) => b.rataRata - a.rataRata);
+    const best = ranked[0] || null;
+    const worst = ranked.length ? ranked[ranked.length - 1] : null;
+    if (kpi) {
+      kpi.replaceChildren(
+        makeKpiChip('Rata-rata Sekolah', res.overallAvg !== null && res.overallAvg !== undefined ? Number(res.overallAvg).toFixed(2) : '-', res.semester + ' ' + res.tahun, 'info'),
+        makeKpiChip('Kelas Tertinggi', best ? best.rataRata.toFixed(2) : '-', best ? 'Kelas ' + best.kelas : '-', 'ok'),
+        makeKpiChip('Kelas Terendah', worst ? worst.rataRata.toFixed(2) : '-', worst ? 'Kelas ' + worst.kelas : '-', worst && worst.rataRata < 75 ? 'warn' : ''),
+        makeKpiChip('Total Kelas', String(classes.length), classes.reduce((s, c) => s + (c.siswaDinilai || 0), 0) + ' siswa dinilai')
+      );
+      kpi.classList.remove('hidden');
+    }
+    const hr = document.createElement('tr');
+    ['Kelas', 'Dinilai', 'Rata-rata Kelas', 'Tertinggi', 'Terendah', ...codes].forEach((lbl, idx) => {
+      const th = document.createElement('th');
+      th.className = (idx === 0 ? 'sticky sticky-end' : 'center');
+      th.textContent = lbl;
+      if (idx >= 5) th.title = names[lbl] || lbl;
+      hr.appendChild(th);
+    });
+    head.appendChild(hr);
+
+    const colSums = {}, colCnts = {};
+    classes.forEach(c => {
+      const tr = document.createElement('tr');
+      const tdKelas = document.createElement('td');
+      tdKelas.className = 'sticky sticky-end';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'font-bold text-left hover:underline text-[#B91C1C]';
+      btn.dataset.action = 'openClassLegerFromAvg';
+      btn.dataset.kelas = c.kelas;
+      btn.title = 'Klik untuk membuka Leger Kelas ' + c.kelas;
+      btn.textContent = c.kelas;
+      tdKelas.appendChild(btn);
+      tr.appendChild(tdKelas);
+
+      const addTd = (txt, cls) => {
+        const td = document.createElement('td'); td.className = cls || 'center';
+        td.textContent = txt; tr.appendChild(td);
+      };
+      addTd((c.siswaDinilai || 0) + '/' + (c.jumlahSiswa || 0), 'center mono text-xs');
+
+      const tdAvg = document.createElement('td'); tdAvg.className = 'center';
+      if (c.rataRata !== null && c.rataRata !== undefined) {
+        const b = document.createElement('span');
+        b.className = 'badge mono ' + (c.rataRata >= 85 ? 'badge-ok' : c.rataRata >= 75 ? 'badge-neutral' : 'badge-warn');
+        b.textContent = Number(c.rataRata).toFixed(2);
+        tdAvg.appendChild(b);
+      } else tdAvg.textContent = '-';
+      tr.appendChild(tdAvg);
+
+      addTd(c.tertinggi !== null && c.tertinggi !== undefined ? Number(c.tertinggi).toFixed(2) : '-', 'center mono text-xs');
+      addTd(c.terendah !== null && c.terendah !== undefined ? Number(c.terendah).toFixed(2) : '-', 'center mono text-xs');
+      codes.forEach(kode => {
+        const v = c.mapelAverages ? c.mapelAverages[kode] : undefined;
+        if (v !== undefined && v !== null && Number.isFinite(Number(v))) {
+          const num = Number(v);
+          colSums[kode] = (colSums[kode] || 0) + num;
+          colCnts[kode] = (colCnts[kode] || 0) + 1;
+          addTd(num.toFixed(2), 'center mono');
+        } else addTd('-', 'center text-gray-400');
+      });
+      body.appendChild(tr);
+    });
+
+    if (foot) {
+      const fr = document.createElement('tr');
+      fr.style.background = 'var(--surface-2)';
+      const tdLbl = document.createElement('td'); tdLbl.className = 'sticky sticky-end font-bold'; tdLbl.textContent = 'Rata-rata Semua Kelas';
+      const tdDin = document.createElement('td'); tdDin.className = 'center mono font-semibold';
+      tdDin.textContent = classes.reduce((s, c) => s + (c.siswaDinilai || 0), 0) + '/' + classes.reduce((s, c) => s + (c.jumlahSiswa || 0), 0);
+      const tdOv = document.createElement('td'); tdOv.className = 'center mono font-extrabold text-[#B91C1C]';
+      tdOv.textContent = res.overallAvg !== null && res.overallAvg !== undefined ? Number(res.overallAvg).toFixed(2) : '-';
+      fr.append(tdLbl, tdDin, tdOv, document.createElement('td'), document.createElement('td'));
+      codes.forEach(kode => {
+        const td = document.createElement('td'); td.className = 'center mono font-bold';
+        td.textContent = colCnts[kode] > 0 ? (colSums[kode] / colCnts[kode]).toFixed(2) : '-';
+        fr.appendChild(td);
+      });
+      foot.appendChild(fr);
+    }
+  }
+  function openClassLegerFromAvg(button) {
+    const kelas = button?.dataset?.kelas || '';
+    const sem = $('#ma-sem')?.value || '', thn = $('#ma-thn')?.value || '';
+    if (kelas && $('#m-kelas')) $('#m-kelas').value = kelas;
+    if (sem && $('#m-sem')) $('#m-sem').value = sem;
+    if (thn && $('#m-thn')) $('#m-thn').value = thn;
+    switchMonTab('leger');
+    if (kelas && sem && thn) loadMonitoring();
+  }
+  function exportClassAveragesExcel() {
+    if (!CURRENT_CLASS_AVG_DATA || !CURRENT_CLASS_AVG_DATA.classes?.length) {
+      return toast('Muat rata-rata semua kelas terlebih dahulu.', false);
+    }
+    const res = CURRENT_CLASS_AVG_DATA;
+    const codes = res.codes || [], names = res.names || {};
+    const header = ['Kelas', 'Siswa Dinilai', 'Total Siswa', 'Rata-rata Kelas', 'Tertinggi', 'Terendah', ...codes.map(c => names[c] ? c + ' (' + names[c] + ')' : c)];
+    const colSums = {}, colCnts = {};
+    const rows = res.classes.map(c => [
+      c.kelas, c.siswaDinilai || 0, c.jumlahSiswa || 0,
+      c.rataRata ?? '-', c.tertinggi ?? '-', c.terendah ?? '-',
+      ...codes.map(kode => {
+        const v = c.mapelAverages ? c.mapelAverages[kode] : undefined;
+        if (v !== undefined && v !== null && Number.isFinite(Number(v))) {
+          colSums[kode] = (colSums[kode] || 0) + Number(v);
+          colCnts[kode] = (colCnts[kode] || 0) + 1;
+          return Number(v);
+        }
+        return '-';
+      })
+    ]);
+    rows.push([
+      'Rata-rata Semua Kelas',
+      res.classes.reduce((s, c) => s + (c.siswaDinilai || 0), 0),
+      res.classes.reduce((s, c) => s + (c.jumlahSiswa || 0), 0),
+      res.overallAvg ?? '-', '', '',
+      ...codes.map(kode => colCnts[kode] > 0 ? Math.round((colSums[kode] / colCnts[kode]) * 100) / 100 : '-')
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([header, ...rows]), 'Rata-rata Kelas');
+    XLSX.writeFile(wb, 'rata-rata-kelas-' + res.semester + '-' + String(res.tahun).replace('/', '-') + '.xlsx');
   }
 
   // ------------------------------------------------ Operator: data siswa

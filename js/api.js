@@ -44,6 +44,7 @@
     'getProgressSummary',    // rekap progres Admin/Waka
     'getCapaianTracking',    // tracking Capaian periode aktif Admin/Waka
     'getMonitoringData',     // leger Admin/Waka
+    'getClassAverages',      // rekap rata-rata kelas Admin/Waka
     'getAssignmentList',     // metadata akun & penugasan — 1 baca untuk 2 halaman
     'getSiswaList'           // daftar siswa — dipakai prefetch & p-siswa
   ];
@@ -59,7 +60,7 @@
     'getPublicAppStatus', 'validateSession', 'getInitialData', 'getDashboardStats', 'getBootData', 'getSchoolSettings',
     'getCapaian', 'getCapaianList',
     'getDataNilaiInput', 'getAbsensiSiswa', 'getSiswaByKelas', 'getUploadStatus',
-    'getRaportData', 'getBulkRaportData', 'getIndukStudents', 'getStudentJourney', 'getMonitoringData', 'getArchiveNilai', 'getArchiveStudents',
+    'getRaportData', 'getBulkRaportData', 'getIndukStudents', 'getStudentJourney', 'getMonitoringData', 'getClassAverages', 'getArchiveNilai', 'getArchiveStudents',
     'getMyWorkbench', 'getNilaiEkstra', 'getKokurikulerData', 'getProgressSummary', 'getCapaianTracking',
     'previewKokurikulerNarasi',
     'getSiswaList', 'getAssignmentList', 'getMapelList', 'getCatatanWali',
